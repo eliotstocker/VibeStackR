@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vibestac.kr/sitemap.xml
+LLMs-Txt: https://vibestac.kr/llms.txt

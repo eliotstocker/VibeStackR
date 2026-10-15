@@ -1,113 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>vibestackr — a portable TUI for your local dev stack</title>
-<meta name="description" content="A portable TUI that brings up your entire local dev stack with one command — services, dependency order, liveness checks, and keyboard shortcuts, all driven by a single config file." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;400;500;700&display=swap" />
-<link rel="stylesheet" href="assets/style.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>vibestackr — a portable TUI for your local dev stack</title>
+  <meta name="description" content="A portable TUI that brings up your entire local dev stack with one command — services, dependency order, liveness checks, and keyboard shortcuts, all driven by a single config file." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💻</text></svg>" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
+  <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
+  <meta name="llms" content="/llms.txt" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "vibestackr",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "All",
+  "description": "A portable TUI that brings up your entire local dev stack with one command — services, dependency order, liveness checks, and keyboard shortcuts, all driven by a single config file.",
+  "url": "https://vibestac.kr",
+  "documentation": "https://vibestac.kr/llms.txt"
+}
+  </script>
 </head>
 <body>
 
 <header class="nav">
   <div class="nav-inner">
-    <span class="wordmark">vibestackr</span>
+    <a href="index.html" class="wordmark">vibestackr</a>
     <nav>
       <a href="#features">Features</a>
       <a href="#config">Config</a>
-      <a href="#agents">Agents</a>
-      <a href="https://github.com/eliotstocker/VibeStackR">GitHub</a>
+      <a href="https://github.com/eliotstocker/VibeStackR" class="nav-btn">GitHub</a>
     </nav>
   </div>
 </header>
 
 <main>
-
-  <section class="hero">
-    <pre class="ascii-logo" aria-hidden="true">_  _ _ ___  ____ ____ ___ ____  ___ _  _ ____
-|  | | |__] |___ [__   |  |__| /    |_/  |__/
- \/  | |__] |___ ___]  |  |  | \___ | \_ |  \ </pre>
+<section class="hero">
+<pre class="ascii-logo" aria-hidden="true">_  _ _ ___  ____ ____ ___ ____ ____ _  _ ____
+|  | | |__] |___ [__   |  |__| |    |_/  |__/
+ \/  | |__] |___ ___]  |  |  | |___ | \_ |  \</pre>
 <h1>One Command. Local Stack For You and Your Agent</h1>
-<p><a href="https://www.npmjs.com/package/vibestackr"><img src="https://img.shields.io/npm/v/vibestackr.svg" alt="npm version"></a>
-<a href="https://github.com/eliotstocker/VibeStackR/pkgs/npm/vibestackr"><img src="https://img.shields.io/badge/GitHub%20Packages-%40eliotstocker%2Fvibestackr-blue?logo=github" alt="GitHub Packages"></a></p>
-<p>A Simple UI, Task Runner, and MCP server that brings up your local stack in dependency order, watches liveness, wires up keyboard shortcuts, and allows your agent to see exactly what you can see.
-All driven by a single config file in your monorepo or meta-repo, Built for your coding agent as much as for you.
-Your agent can write the config for you, drive and observe the stack via MCP, and reload it on the fly, no restart needed.</p>
+<p>A Simple UI, Task Runner, and MCP server that brings up your local stack in dependency order, watches liveness, wires up keyboard shortcuts, and allows your agent to see exactly what you can see. All driven by a single config file in your monorepo or meta-repo, Built for your coding agent as much as for you. Your agent can write the config for you, drive and observe the stack via MCP, and reload it on the fly, no restart needed.</p>
+<div class="cta-row">
+<code class="install" role="button" tabindex="0" onclick="copyInstallPill(this, 'npx vibestackr')" title="Click to copy">npx vibestackr</code>
+<a class="btn btn-primary" href="https://github.com/eliotstocker/VibeStackR">View on GitHub</a>
+</div>
+<div class="demo-box">
+  <div id="demo-player" class="demo-frame"></div>
+  <div class="caption">
+    <p><code>npx vibestackr</code> with no config yet, then <code>vibestackr init</code> handing off to a coding agent to generate one, then starting the stack from the result, and asking claude to debug a startup issue — agent wait time cut from the recording.</p>
+    <p>Check out the <a href="https://github.com/eliotstocker/vibestackr-demo-monorepo">demo monorepo</a> to see it in action.</p>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.min.js"></script>
+<script>
+  AsciinemaPlayer.create('assets/demo.cast', document.getElementById('demo-player'), {
+    autoPlay: true,
+    loop: true,
+    controls: false,
+    fit: 'width'
+  });
+</script>
+</section>
 
-    <div class="cta-row">
-      <code class="install">npx vibestackr</code>
-      <a class="btn" href="https://github.com/eliotstocker/VibeStackR">View on GitHub</a>
-    </div>
-  </section>
-
-  <section class="demo">
-    <div id="demo-player"></div>
-    <div class="caption">
-<p><code>npx vibestackr</code> with no config yet, then <code>vibestackr init</code> handing off to a
-coding agent to generate one, then starting the stack from the result, and asking claude to debug a startup issue —
-agent wait time cut from the recording.</p>
-<p>Check out the <a href="https://github.com/eliotstocker/vibestackr-demo-monorepo">demo monorepo</a> to see it in action.</p>
-
-    </div>
-  </section>
-
-  <section id="get-going" class="get-going">
+<section id="get-going">
 <h2>Get going with one command</h2>
 <p>Navigate to the root of your monorepo / meta-repo and run:</p>
-<pre><code class="language-bash">npx vibestackr init
-</code></pre>
+<pre><code class="language-bash">npx vibestackr init</code></pre>
 <p>This will call your CLI agent to generate your multi-service config.</p>
-<p><small>Have more than one agent installed? Use <code>--agent</code> to specify which CLI agent to use for config generation.</small></p>
+<p>Have more than one agent installed? Use <code>--agent</code> to specify which CLI agent to use for config generation.</p>
+</section>
 
-  </section>
-
-  <section id="features" class="features">
-    <div class="feature">
+<section id="features">
+<h2>Features</h2>
+<p>Everything your local stack needs in one portable TUI.</p>
+<div class="features">
+<div class="feature">
 <h3>Dependency-ordered startup</h3>
 <p>Declare <code>dependsOn</code> between services, and on installed tools.</p>
-    </div>
-    <div class="feature">
+</div>
+<div class="feature">
 <h3>Real liveness checks</h3>
 <p>Port, HTTP, or command checks flip a service to <em>ready</em>.</p>
-    </div>
-    <div class="feature">
+</div>
+<div class="feature">
 <h3>One-shot steps</h3>
 <p>Migrations, builds, one-off docker runs — mark them <code>oneShot</code> and they run to completion instead of being treated as long-running.</p>
-    </div>
-    <div class="feature">
+</div>
+<div class="feature">
 <h3>Keyboard shortcuts</h3>
 <p>Restart a service or run an arbitrary command with a shortcut key, or from your agent. Need a value at run time? Prompt for it with a text box, or a dropdown of fixed <code>options</code>.</p>
-    </div>
-    <div class="feature">
-<h3>Background &amp; reattach</h3>
+</div>
+<div class="feature">
+<h3>Background & reattach</h3>
 <p>Detach the UI and the stack keeps running as a daemon; run <code>npx vibestackr</code> again from anywhere in the project to reattach.</p>
-    </div>
-    <div class="feature">
+</div>
+<div class="feature">
 <h3>Per-service logs</h3>
 <p>Every service gets its own scrollback tab, with an optional <code>--persist-logs</code> if you want them on disk too. Progress bars and spinners redraw in place instead of repeating a line per frame, and a line still being written shows up live.</p>
-    </div>
-  </section>
+</div>
+</div>
+</section>
 
-  <section id="agents" class="agents">
+<section id="agents">
 <h2>Built for you <em>and</em> your AI coding agent</h2>
-<p>Not a human-facing Terminal UI with an API bolted on after the fact — the
-agent-facing surface is a first-class citizen.</p>
+<p>Not a human-facing Terminal UI with an API bolted on after the fact — the agent-facing surface is a first-class citizen.</p>
 <ul>
 <li><code>vibestackr init</code> hands an agent the job of writing your config in the first place.</li>
 <li><code>vibestackr mcp</code> lets an agent read status/logs, restart a service, or trigger a shortcut mid-session, without leaving its own context.</li>
 <li><code>vibestackr config &quot;add a postgres docker instance and make the java service depend on it&quot;</code> updates your config file using your installed agent CLI.</li>
 </ul>
-<p>Your agent can now write code, restart the running service, check the status, read the logs (including a progress bar or prompt that hasn&#39;t printed a newline yet), debug the issue, and iterate.</p>
+<p>Your agent can now write code, restart the running service, check the status, read the logs (including a progress bar or prompt that hasn't printed a newline yet), debug the issue, and iterate.</p>
+</section>
 
-  </section>
-
-  <section id="config" class="config">
+<section id="config">
 <h2>One YAML file, your whole stack</h2>
-<!-- CONFIG_GUIDE_START -->
 <pre><code class="language-yaml">name: MyApp
 services:
   - name: postgres
@@ -122,26 +136,159 @@ services:
     args: [&quot;run&quot;, &quot;dev&quot;]
     note: http://localhost:4000
     dependsOn: [&quot;postgres&quot;]
-    liveness: { type: http, url: http://localhost:4000/health }
-</code></pre>
-<!-- CONFIG_GUIDE_END --><p><strong>Every field, every check type, and full examples are in the <a href="config-details.html">complete configuration guide →</a></strong></p>
-
-  </section>
-
+    liveness: { type: http, url: http://localhost:4000/health }</code></pre>
+<p><strong>Every field, every check type, and full examples are in the <a href="config-details.html">complete configuration guide &rarr;</a></strong></p>
+</section>
 </main>
 
 <footer>
-  <p>MIT licensed. <a href="https://github.com/eliotstocker/VibeStackR">github.com/eliotstocker/VibeStackR</a></p>
+  <p>MIT licensed · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/eliotstocker/VibeStackR">github.com/eliotstocker/VibeStackR</a> · <button type="button" class="footer-apps-btn" popovertarget="stackr-apps-popover">Other Apps ▴</button></p>
+  <div id="stackr-apps-popover" popover="auto" class="stackr-apps-popover">
+    <div class="stackr-apps-header">*stac.kr suite</div>
+    <div class="stackr-apps-list">
+      <a href="https://vibestac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #ff6ec7, #ffa500)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibestac.kr</span>
+          <span class="stackr-app-desc">One-command local dev stack & MCP server</span>
+        </span>
+      </a>
+      <a href="https://metastac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #00FF88, #FACC15)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">metastac.kr</span>
+          <span class="stackr-app-desc">Stacked PRs & multi-repo git orchestration</span>
+        </span>
+      </a>
+      <a href="https://vibebac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #6366f1, #06b6d4)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">vibebac.kr</span>
+          <span class="stackr-app-desc">Instant zero-config backend for AI agents</span>
+        </span>
+      </a>
+      <a href="https://deploystac.kr" class="stackr-app-item" target="_blank" rel="noopener">
+        <span class="stackr-app-dot" style="background: linear-gradient(90deg, #a855f7, #f43f5e)"></span>
+        <span class="stackr-app-info">
+          <span class="stackr-app-name">deploystac.kr</span>
+          <span class="stackr-app-desc">Lightweight GitOps promotion dashboard</span>
+        </span>
+      </a>
+    </div>
+  </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.min.js"></script>
 <script>
-  AsciinemaPlayer.create('assets/demo.cast', document.getElementById('demo-player'), {
-    autoPlay: true,
-    loop: true,
-    controls: false,
-    fit: 'width'
-  });
+  function copyInstallPill(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (!el.dataset.orig) el.dataset.orig = el.innerText;
+      el.classList.add('copied');
+      el.innerText = 'Copied to clipboard';
+      setTimeout(() => {
+        el.innerText = el.dataset.orig;
+        el.classList.remove('copied');
+      }, 1400);
+    });
+  }
+  function copyPromptBox(btn) {
+    const box = btn.closest('.agent-prompt-box');
+    const pre = box ? box.querySelector('.agent-prompt-content') : null;
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.innerText;
+      btn.innerText = 'Copied';
+      setTimeout(() => btn.innerText = orig, 1600);
+    });
+  }
+
+  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  (function initAsciiGlitch() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const logo = document.querySelector('.ascii-logo');
+    if (!logo) return;
+
+    const rawLines = logo.textContent.split('\n');
+    const maxLen = Math.max(...rawLines.map((l) => l.length));
+    const baseLines = rawLines.map((l) => l.padEnd(maxLen, ' '));
+    const baseText = baseLines.join('\n');
+    logo.textContent = baseText;
+
+    const GLITCH_CHARS = '_|/\\[]=-~:;+*#░▒▓';
+
+    function renderCorruptedFrame(intensity = 1) {
+      // Pick 1 or 2 localized horizontal windows (8 to 18 columns wide)
+      const nextLines = baseLines.map((line) => line.split(''));
+      const numPatches = Math.random() < 0.45 ? 2 : 1;
+
+      for (let p = 0; p < numPatches; p++) {
+        const sliceWidth = 8 + Math.floor(Math.random() * 12 * intensity);
+        const sliceStart = Math.floor(Math.random() * Math.max(1, maxLen - sliceWidth));
+        const sliceEnd = Math.min(maxLen, sliceStart + sliceWidth);
+        const shearRow = Math.floor(Math.random() * baseLines.length);
+        const shearShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+
+        baseLines.forEach((line, r) => {
+          // Analogue horizontal scanline shear on the chosen row within/around the slice
+          if (r === shearRow) {
+            for (let c = Math.max(0, sliceStart - 2); c < Math.min(maxLen, sliceEnd + 2); c++) {
+              const srcCol = c - shearShift;
+              nextLines[r][c] = (srcCol >= 0 && srcCol < maxLen) ? line[srcCol] : ' ';
+            }
+          }
+
+          // Localized character static corruption inside the slice
+          for (let c = sliceStart; c < sliceEnd; c++) {
+            const orig = nextLines[r][c];
+            const isInk = orig !== ' ';
+            const prob = isInk ? 0.55 * intensity : 0.14 * intensity;
+            if (Math.random() < prob) {
+              nextLines[r][c] = (isInk && Math.random() < 0.22)
+                ? ' '
+                : GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+            }
+          }
+        });
+      }
+
+      logo.textContent = nextLines.map((chars) => chars.join('')).join('\n');
+    }
+
+    function triggerBurst(intensity = 1) {
+      const frames = 3 + Math.floor(Math.random() * 4);
+      let step = 0;
+
+      function tick() {
+        if (step < frames) {
+          // Occasional brief clean frame mid-burst like an analogue sync recovery
+          if (step > 0 && Math.random() < 0.2) {
+            logo.textContent = baseText;
+          } else {
+            renderCorruptedFrame(intensity);
+          }
+          step++;
+          setTimeout(tick, 45 + Math.random() * 45);
+        } else {
+          logo.textContent = baseText;
+        }
+      }
+      tick();
+    }
+
+    function scheduleLoop() {
+      const delay = 6500 + Math.random() * 7500;
+      setTimeout(() => {
+        triggerBurst(1);
+        if (Math.random() < 0.25) {
+          setTimeout(() => triggerBurst(0.7), 180 + Math.random() * 120);
+        }
+        scheduleLoop();
+      }, delay);
+    }
+
+    setTimeout(() => triggerBurst(0.85), 900);
+    scheduleLoop();
+    logo.addEventListener('mouseenter', () => triggerBurst(1.15));
+  })();
 </script>
 </body>
 </html>

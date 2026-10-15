@@ -1,0 +1,16 @@
+<div class="demo-box">
+  <div id="demo-player" class="demo-frame"></div>
+  <div class="caption">
+    <p><code>npx vibestackr</code> with no config yet, then <code>vibestackr init</code> handing off to a coding agent to generate one, then starting the stack from the result, and asking claude to debug a startup issue — agent wait time cut from the recording.</p>
+    <p>Check out the <a href="https://github.com/eliotstocker/vibestackr-demo-monorepo">demo monorepo</a> to see it in action.</p>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.min.js"></script>
+<script>
+  AsciinemaPlayer.create('assets/demo.cast', document.getElementById('demo-player'), {
+    autoPlay: true,
+    loop: true,
+    controls: false,
+    fit: 'width'
+  });
+</script>

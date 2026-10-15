@@ -1,0 +1,19 @@
+{
+  "name": "vibestackr",
+  "tagline": "a portable TUI for your local dev stack",
+  "description": "A portable TUI that brings up your entire local dev stack with one command — services, dependency order, liveness checks, and keyboard shortcuts, all driven by a single config file.",
+  "url": "https://vibestac.kr",
+  "github": "https://github.com/eliotstocker/VibeStackR",
+  "favicon": "💻",
+  "theme": {
+    "mode": "light",
+    "gradientFrom": "#ff6ec7",
+    "gradientTo": "#ffa500"
+  },
+  "headExtra": "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css\" />",
+  "nav": [
+    { "label": "Features", "href": "#features" },
+    { "label": "Config", "href": "#config" },
+    { "label": "GitHub", "href": "https://github.com/eliotstocker/VibeStackR", "primary": true }
+  ]
+}
