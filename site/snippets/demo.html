@@ -1,7 +1,7 @@
 <div class="demo-box">
   <div id="demo-player" class="demo-frame"></div>
   <div class="caption">
-    <p><code>npx vibestackr</code> with no config yet, then <code>vibestackr init</code> handing off to a coding agent to generate one, then starting the stack from the result, and asking claude to debug a startup issue — agent wait time cut from the recording.</p>
+    <p>Real <code>npx vibestackr init</code> with <code>agy</code> (wait times trimmed), dependency-ordered startup with in-place progress bars, ECS JSON logs &amp; <code>/</code> filtering, interactive shortcut dropdowns, <code>Shift+J</code> split-pane scripts, <code>b</code> background detach while real <code>agy</code> debugs &amp; fixes a failing service via <code>vibestackr mcp</code>, and instant reattach with all services ready.</p>
     <p>Check out the <a href="https://github.com/eliotstocker/vibestackr-demo-monorepo">demo monorepo</a> to see it in action.</p>
   </div>
 </div>
@@ -10,7 +10,7 @@
   AsciinemaPlayer.create('assets/demo.cast', document.getElementById('demo-player'), {
     autoPlay: true,
     loop: true,
-    controls: false,
+    controls: 'auto',
     fit: 'width'
   });
 </script>
