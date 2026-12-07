@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/eliotstocker/VibeStackR/compare/v1.6.0...v1.7.0) (2026-12-07)
+
+
+### Features
+
+* add ECS dotted keys, logo, agent picker, CLI commands, and reliability fixes ([737d668](https://github.com/eliotstocker/VibeStackR/commit/737d6682259a4a2b146981b0979a81cae011130a))
+
 # [1.6.0](https://github.com/eliotstocker/VibeStackR/compare/v1.5.3...v1.6.0) (2026-09-30)
 
 
