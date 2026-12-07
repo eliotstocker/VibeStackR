@@ -25,10 +25,11 @@
 // Usage: npx vibestackr [--config <path>] [--background] [--exclude <name>[,<name>...]] [--only <name>[,<name>...]] [--persist-logs] [--service-log]
 'use strict'
 
+const fs = require('fs')
 const commandLineArgs = require('command-line-args')
 const commandLineUsage = require('command-line-usage')
 const { loadConfig, findProjectRoot } = require('../lib/config')
-const { createEngine } = require('../lib/engine')
+const { createEngine, STATE_GLYPH } = require('../lib/engine')
 const { createUI } = require('../lib/ui')
 const { LOGO_ANSI } = require('../lib/logo')
 const { version: VIBESTACKR_VERSION } = require('../package.json')
@@ -66,10 +67,34 @@ function wantsHelp(argv) {
   return argv.includes('--help') || argv.includes('-h')
 }
 
-async function stopCommand() {
-  if (wantsHelp(process.argv.slice(3))) {
-    console.log(commandLineUsage([{ header: 'vibestackr stop', content: 'Stops the daemon and every service it manages for this project. Takes no options.' }]))
+async function stopCommand(argv = []) {
+  if (wantsHelp(argv)) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr stop', content: 'Stops the daemon and every service it manages for this project, or a single named service if specified.' },
+      { header: 'Usage', content: 'vibestackr stop [service]' },
+      { header: 'Options', optionList: [{ name: 'service', type: String, defaultOption: true, description: 'Optional service name to stop without stopping the whole daemon.' }, { name: 'config', alias: 'c', type: String, description: 'Config path used to resolve the project root.' }, { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' }] },
+    ]))
     process.exit(0)
+  }
+  let parsed
+  try {
+    parsed = commandLineArgs([
+      { name: 'service', type: String, defaultOption: true },
+      { name: 'config', alias: 'c', type: String },
+    ], { argv })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  if (parsed.service) {
+    try {
+      await requestSocket(ROOT, 'stop', { name: parsed.service })
+    } catch (err) {
+      console.error(`[vibestackr] ${err.message}`)
+      process.exit(1)
+    }
+    console.log(`[vibestackr] stopped ${parsed.service}.`)
+    return
   }
   try {
     await stopDaemon(ROOT)
@@ -80,10 +105,51 @@ async function stopCommand() {
   console.log('[vibestackr] stopped.')
 }
 
-async function reloadCommand() {
-  if (wantsHelp(process.argv.slice(3))) {
-    console.log(commandLineUsage([{ header: 'vibestackr reload', content: 'Re-reads .vibestackr.json/.vibestackr.yaml (and the root .env) from disk and applies it to the already-running daemon, without restarting it. New services are started, and running services whose command, args, cwd or resolved env (env, envFile contents, .env) changed are restarted — oneShot services are only reported, not re-run. Takes no options.' }]))
+async function restartCommand(argv = []) {
+  if (wantsHelp(argv)) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr restart', content: 'Restarts a single service (or starts it, if not running) in the running daemon.' },
+      { header: 'Usage', content: 'vibestackr restart <service>' },
+      { header: 'Options', optionList: [{ name: 'service', type: String, defaultOption: true, description: 'Service name to restart.' }, { name: 'config', alias: 'c', type: String, description: 'Config path used to resolve the project root.' }, { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' }] },
+    ]))
     process.exit(0)
+  }
+  let parsed
+  try {
+    parsed = commandLineArgs([
+      { name: 'service', type: String, defaultOption: true },
+      { name: 'config', alias: 'c', type: String },
+    ], { argv })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  if (!parsed.service) {
+    console.error('[vibestackr] restart requires a service name')
+    process.exit(1)
+  }
+  try {
+    const res = await requestSocket(ROOT, 'restart', { name: parsed.service })
+    console.log(`[vibestackr] restarted ${parsed.service} (${res.status || 'starting'}).`)
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+}
+
+async function reloadCommand(argv = []) {
+  if (wantsHelp(argv)) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr reload', content: 'Re-reads .vibestackr.json/.vibestackr.yaml (and the root .env) from disk and applies it to the already-running daemon, without restarting it. New services are started, and running services whose command, args, cwd or resolved env (env, envFile contents, .env) changed are restarted — oneShot services are only reported, not re-run.' },
+      { header: 'Options', optionList: [{ name: 'config', alias: 'c', type: String, description: 'Config path used to resolve the project root.' }, { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' }] },
+    ]))
+    process.exit(0)
+  }
+  try {
+    commandLineArgs([{ name: 'config', alias: 'c', type: String }], { argv })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
   }
   let result
   try {
@@ -99,7 +165,144 @@ async function reloadCommand() {
   if (result.changedOneShot?.length) console.log(`  changed but not re-run (oneShot — restart to apply): ${result.changedOneShot.join(', ')}`)
 }
 
+async function statusCommand(argv) {
+  if (wantsHelp(argv)) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr status', content: 'Shows the current status of each configured service in the running daemon.' },
+      { header: 'Options', optionList: [{ name: 'json', type: Boolean, description: 'Output raw JSON.' }, { name: 'config', alias: 'c', type: String, description: 'Config path used to resolve the project root.' }, { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' }] },
+    ]))
+    process.exit(0)
+  }
+  let parsed
+  try {
+    parsed = commandLineArgs([{ name: 'json', type: Boolean }, { name: 'config', alias: 'c', type: String }], { argv })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  let res
+  try {
+    res = await requestSocket(ROOT, 'services', {})
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  if (parsed.json) {
+    console.log(JSON.stringify(res.services, null, 2))
+    return
+  }
+  if (!res.services.length) {
+    console.log('(no services configured)')
+    return
+  }
+  for (const s of res.services) {
+    if (!s.included) {
+      console.log(`- ${s.name}: excluded`)
+      continue
+    }
+    const st = s.status || 'pending'
+    const note = s.note ? ` (${s.note})` : ''
+    console.log(`${STATE_GLYPH(st)} ${s.name}: ${st}${note}`)
+  }
+}
+
+async function logsCommand(argv) {
+  if (wantsHelp(argv)) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr logs', content: 'Prints buffered logs (or follows live logs with -f) for a service (or `run-local`) from the running daemon.' },
+      { header: 'Usage', content: 'vibestackr logs <service> [-n <lines>] [--filter <text>] [-f]' },
+      {
+        header: 'Options',
+        optionList: [
+          { name: 'service', type: String, defaultOption: true, description: 'Service name (or run-local).' },
+          { name: 'lines', alias: 'n', type: Number, description: 'Show only the last N matching lines.' },
+          { name: 'filter', type: String, description: 'Case-insensitive substring filter.' },
+          { name: 'follow', alias: 'f', type: Boolean, description: 'Follow live log output until Ctrl+C.' },
+          { name: 'config', alias: 'c', type: String, description: 'Config path used to resolve the project root.' },
+          { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' },
+        ],
+      },
+    ]))
+    process.exit(0)
+  }
+  let parsed
+  try {
+    parsed = commandLineArgs([
+      { name: 'service', type: String, defaultOption: true },
+      { name: 'lines', alias: 'n', type: Number },
+      { name: 'filter', type: String },
+      { name: 'follow', alias: 'f', type: Boolean },
+      { name: 'config', alias: 'c', type: String },
+    ], { argv })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  if (!parsed.service) {
+    console.error("[vibestackr] logs requires a service name (or 'run-local')")
+    process.exit(1)
+  }
+  const needle = parsed.filter ? String(parsed.filter).toLowerCase() : ''
+  const matchesFilter = (line) => !needle || line.toLowerCase().includes(needle)
+
+  if (!parsed.follow) {
+    let res
+    try {
+      res = await requestSocket(ROOT, 'logs', { name: parsed.service, lines: parsed.lines, filter: parsed.filter })
+    } catch (err) {
+      console.error(`[vibestackr] ${err.message}`)
+      process.exit(1)
+    }
+    for (const line of res.lines || []) console.log(line)
+    if (!parsed.filter && res.partial?.length) {
+      for (const line of res.partial) console.log(line)
+    }
+    return
+  }
+
+  let res
+  try {
+    res = await requestSocket(ROOT, 'tail', { name: parsed.service, since: 0 })
+  } catch (err) {
+    console.error(`[vibestackr] ${err.message}`)
+    process.exit(1)
+  }
+  let since = res.total || 0
+  let initial = (res.lines || []).filter(matchesFilter)
+  if (parsed.lines) initial = initial.slice(-parsed.lines)
+  for (const line of initial) console.log(line)
+
+  let stopped = false
+  let timer = null
+  const shutdown = () => {
+    if (stopped) return
+    stopped = true
+    if (timer) clearTimeout(timer)
+    process.exit(0)
+  }
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+
+  while (!stopped) {
+    await new Promise((r) => { timer = setTimeout(r, 300) })
+    if (stopped) break
+    try {
+      const next = await requestSocket(ROOT, 'tail', { name: parsed.service, since })
+      since = next.total || since
+      for (const line of (next.lines || []).filter(matchesFilter)) console.log(line)
+    } catch (err) {
+      console.error(`[vibestackr] ${err.message}`)
+      process.exit(1)
+    }
+  }
+}
+
 function main(argv) {
+  if (argv.includes('--version') || argv.includes('-v')) {
+    console.log(VIBESTACKR_VERSION)
+    process.exit(0)
+  }
+
   // configArg (--config/-c) was already peeked at module load, above — it
   // decides which file loadConfig() below reads, and that config's
   // services[] in turn feeds the --exclude/--only help text further down.
@@ -107,8 +310,12 @@ function main(argv) {
   try {
     ({ config } = loadConfig(ROOT, configArg))
   } catch (err) {
-    console.error(`[vibestackr] ${err.message}`)
-    process.exit(1)
+    if (!configArg && wantsHelp(argv) && /no config found/.test(err.message)) {
+      config = { services: [], shortcuts: [] }
+    } else {
+      console.error(`[vibestackr] ${err.message}`)
+      process.exit(1)
+    }
   }
   const ALL_NAMES = config.services.map((s) => s.name)
 
@@ -140,6 +347,7 @@ function main(argv) {
     // Hidden: only ever passed by startDaemon() above, when this file
     // re-invokes itself. Deliberately left out of OPTIONS_FOR_HELP below.
     { name: 'daemon', type: Boolean },
+    { name: 'version', alias: 'v', type: Boolean, description: 'Show version.' },
     { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' },
   ]
   const OPTIONS_FOR_HELP = OPTION_DEFINITIONS.filter((o) => o.name !== 'daemon')
@@ -151,9 +359,12 @@ function main(argv) {
       {
         header: 'Subcommands',
         content: [
-          '{bold stop}     stop the daemon and every service it manages',
+          '{bold status}   show running status of each service',
+          '{bold logs}     print or follow (-f) buffered logs for a service (`vibestackr logs <service>`)',
+          '{bold restart}  restart a single service (`vibestackr restart <service>`)',
+          '{bold stop}     stop the daemon (or a single service: `vibestackr stop [service]`)',
           '{bold reload}   re-apply an edited config to the running daemon',
-          '{bold mcp}      expose the running stack over MCP (stdio)',
+          '{bold mcp}      expose the running stack over MCP (stdio), or `--init` to configure MCP files',
           '{bold init}     agent-generate a .vibestackr.yaml for this repo',
           '{bold config}   agent-apply a described change to the existing config',
           "Each takes --help/-h for its own options, e.g. 'vibestackr init --help'.",
@@ -166,7 +377,10 @@ function main(argv) {
           "{bold b}  background — close this view only, the daemon keeps running (re-run vibestackr to reattach)",
           '{bold Tab} / \u2190\u2192 / 1-9  switch tabs',
           '{bold \u2191\u2193} / PageUp/PageDown / Home/End  scroll the active tab\'s log',
+          '{bold /}  filter the active tab\'s logs (case-insensitive substring)',
+          '{bold Shift+C}  clear the active tab\'s view',
           '{bold Shift+S}  restart a service (picker)',
+          '{bold Shift+K}  stop a service (picker)',
           '{bold Shift+J}  run a discovered job/script for a service (picker) \u2014 output opens in a split pane; Esc/its close button dismisses the pane without stopping the job',
           '{bold Shift+R}  reload config from disk into the running daemon',
           '{bold Shift+O}  expand/collapse the status bar\'s shortcut legend',
@@ -229,6 +443,17 @@ function main(argv) {
       return engine.reloadConfig(newConfig)
     }
 
+    // Run dependency checks before binding the socket when no mise.toml is
+    // involved, so a missing dependency fails immediately without a client
+    // ever attaching and seeing a disconnect overlay.
+    if (!fs.existsSync('mise.toml')) {
+      try {
+        engine.checkDeps({ exit: false })
+      } catch {
+        process.exit(1)
+      }
+    }
+
     // Unlike the old combined single-process mode, the socket here isn't
     // optional — it's the daemon's *only* way to ever be reached again (by
     // an attaching TUI, `vibestackr stop`, or `vibestackr mcp`), so a bind
@@ -239,9 +464,18 @@ function main(argv) {
       process.exit(1)
     }
 
-    engine.setupMise()
-    engine.checkDeps()
-    engine.printWarnings()
+    try {
+      if (fs.existsSync('mise.toml')) {
+        await engine.setupMise()
+        engine.checkDeps({ exit: false })
+      } else {
+        await engine.setupMise()
+      }
+      engine.printWarnings()
+    } catch {
+      stopControlSocket(socketHandle)
+      process.exit(1)
+    }
     await engine.startAll()
   }
 
@@ -284,7 +518,7 @@ function main(argv) {
       }, 1000)
     }
 
-    async function buildUI() {
+    async function buildUI(initialTab) {
       // `config` (outer, `let`-bound, from loadConfig() at the top of
       // main()) is THIS process's only copy of it — reloading just the
       // running daemon's config (a separate process) does nothing to this
@@ -306,6 +540,7 @@ function main(argv) {
         onDetach: () => { attach.detach(); process.exit(0) },
         onReloadConfig: () => attach.reloadConfig(),
         version: VIBESTACKR_VERSION,
+        initialTab,
       })
       attach.setUI(ui) // must happen before the first pollOnce() below — otherwise that call's tail (since=0, i.e. the daemon's whole backlog) lands on attach-client's no-op UI stub and is consumed/discarded before ui.write() ever exists to render it
       await attach.pollOnce() // prime status/logs too, so the very first render isn't empty
@@ -332,9 +567,10 @@ function main(argv) {
     async function rebuild() {
       if (rebuilding) return // onServicesChanged fires per-poll until includedKey catches up — a rebuild already in flight covers it
       rebuilding = true
+      const prevTab = ui.getActiveTab?.()
       attach.stopPolling()
       ui.destroy()
-      await buildUI()
+      await buildUI(prevTab)
       rebuilding = false
     }
 
@@ -354,6 +590,7 @@ function main(argv) {
     const daemonArgv = argv.filter((a) => a !== '--background' && a !== '-b')
     const result = await startDaemon(ROOT, daemonArgv)
     if (!result.ok) {
+      if (result.output) console.error(result.output)
       console.error(`[vibestackr] failed to start — see ${daemonLogPath(ROOT)} for details`)
       process.exit(1)
     }
@@ -398,19 +635,33 @@ function main(argv) {
 
 const sub = process.argv[2]
 if (sub === 'mcp') {
-  if (process.argv.slice(3).some((a) => a === '--help' || a === '-h')) {
-    console.log(commandLineUsage([{ header: 'vibestackr mcp', content: "Speaks MCP over stdio, exposing this project's running vibestackr daemon (get_status, get_logs, restart_service, list_scripts/run_script, etc.) to an MCP client. Requires a daemon already running for this project (`npx vibestackr --background`). Takes no options — configure it in your MCP client as the command `npx vibestackr mcp`." }]))
+  const mcpArgs = process.argv.slice(3)
+  if (mcpArgs.some((a) => a === '--help' || a === '-h')) {
+    console.log(commandLineUsage([
+      { header: 'vibestackr mcp', content: "Speaks MCP over stdio, exposing this project's running vibestackr daemon (get_status, get_logs, restart_service, stop_service, list_scripts/run_script, etc.) to an MCP client. Requires a daemon already running for this project (`npx vibestackr --background`)." },
+      { header: 'Options', optionList: [{ name: 'init', type: Boolean, description: 'Register vibestackr in project MCP config files (.mcp.json, .agents/mcp_config.json, etc.) — alias for `vibestackr init --mcp`.' }, { name: 'help', alias: 'h', type: Boolean, description: 'Show this help.' }] },
+    ]))
     process.exit(0)
   }
-  require('../lib/mcp-server').main()
+  if (mcpArgs.includes('--init')) {
+    require('../lib/init').main(['--mcp']).catch((err) => { console.error(err); process.exit(1) })
+  } else {
+    require('../lib/mcp-server').main()
+  }
+} else if (sub === 'status') {
+  statusCommand(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
+} else if (sub === 'logs') {
+  logsCommand(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
 } else if (sub === 'init') {
   require('../lib/init').main(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
 } else if (sub === 'config') {
   require('../lib/init').configMain(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
 } else if (sub === 'stop') {
-  stopCommand().catch((err) => { console.error(err); process.exit(1) })
+  stopCommand(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
+} else if (sub === 'restart') {
+  restartCommand(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
 } else if (sub === 'reload') {
-  reloadCommand().catch((err) => { console.error(err); process.exit(1) })
+  reloadCommand(process.argv.slice(3)).catch((err) => { console.error(err); process.exit(1) })
 } else {
   main(process.argv.slice(2))
 }

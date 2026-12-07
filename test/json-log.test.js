@@ -91,3 +91,97 @@ test('escapeTags escapes braces for direct use on raw (non-JSON) lines', () => {
   assert.equal(escapeTags('plain text'), 'plain text')
   assert.equal(escapeTags('{red-fg}fake tag{/red-fg}'), '{open}red-fg{close}fake tag{open}/red-fg{close}')
 })
+
+test('supports literal dotted keys (ECS flat format) in format', () => {
+  const line = JSON.stringify({
+    '@timestamp': '2026-01-01T00:00:00Z',
+    'log.level': 'INFO',
+    'log.logger': 'com.example.App',
+    'service.name': 'api',
+    message: 'started',
+  })
+  const out = formatJsonLogLine(line, {
+    format: '${@timestamp} [${log.level}] (${service.name}/${log.logger}) ${message}',
+  })
+  assert.equal(out, '2026-01-01T00:00:00Z [INFO] (api/com.example.App) started')
+})
+
+test('levelField resolves both literal dotted keys and nested objects', () => {
+  const flat = formatJsonLogLine(
+    JSON.stringify({ 'log.level': 'ERROR', message: 'boom' }),
+    { format: '${message}', levelField: 'log.level' },
+  )
+  assert.equal(flat, '{red-fg}boom{/red-fg}')
+
+  const nested = formatJsonLogLine(
+    JSON.stringify({ log: { level: 'WARN' }, message: 'careful' }),
+    { format: '${message}', levelField: 'log.level' },
+  )
+  assert.equal(nested, '{yellow-fg}careful{/yellow-fg}')
+})
+
+test('supports mixed dotted and nested keys in both directions', () => {
+  const dottedPrefix = formatJsonLogLine(
+    JSON.stringify({ 'http.request': { method: 'GET' } }),
+    { format: '${http.request.method}' },
+  )
+  assert.equal(dottedPrefix, 'GET')
+
+  const dottedSuffix = formatJsonLogLine(
+    JSON.stringify({ http: { 'request.method': 'POST' } }),
+    { format: '${http.request.method}' },
+  )
+  assert.equal(dottedSuffix, 'POST')
+})
+
+test('backtracks when a prefix exists without the remainder', () => {
+  const flatFallback = formatJsonLogLine(
+    JSON.stringify({ a: { other: 1 }, 'a.b': 'flat' }),
+    { format: '${a.b}' },
+  )
+  assert.equal(flatFallback, 'flat')
+
+  const mixedFallback = formatJsonLogLine(
+    JSON.stringify({ a: { other: 1 }, 'a.b': { c: 'mixed' } }),
+    { format: '${a.b.c}' },
+  )
+  assert.equal(mixedFallback, 'mixed')
+})
+
+test('prefers exact dotted key when both flat and nested exist', () => {
+  const out = formatJsonLogLine(
+    JSON.stringify({ 'a.b': 'flat', a: { b: 'nested' } }),
+    { format: '${a.b}' },
+  )
+  assert.equal(out, 'flat')
+})
+
+test('missing dotted key falls back to default', () => {
+  const out = formatJsonLogLine(
+    JSON.stringify({ message: 'hi' }),
+    { format: '[${log.level:-INFO}] ${message}' },
+  )
+  assert.equal(out, '[INFO] hi')
+})
+
+test('supports hyphenated field names with and without default', () => {
+  const present = formatJsonLogLine(
+    JSON.stringify({ 'x-request-id': 'req-42' }),
+    { format: '${x-request-id}' },
+  )
+  assert.equal(present, 'req-42')
+
+  const missing = formatJsonLogLine(
+    JSON.stringify({ message: 'hi' }),
+    { format: '${x-request-id:-none} ${message}' },
+  )
+  assert.equal(missing, 'none hi')
+})
+
+test('does not resolve prototype properties or primitive properties', () => {
+  const out = formatJsonLogLine(
+    JSON.stringify({ a: 'hello' }),
+    { format: '[${toString}] [${a.length}]' },
+  )
+  assert.equal(out, '[] []')
+})

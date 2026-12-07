@@ -1,6 +1,6 @@
 # Configuration Guide
 
-This page covers every option available in `.vibestackr.yaml` (or `.vibestackr.json`, `.vibestack.yml`, `.vibestackr` with no extension) in depth, with worked examples. For a quick overview, see the [config section](index.html#config) on the main page.
+This page covers every option available in `.vibestackr.yaml` (or `.vibestackr.json`, `.vibestackr.yml`, `.vibestackr` with no extension) in depth, with worked examples. For a quick overview, see the [config section](index.html#config) on the main page.
 
 ## Full example
 
@@ -128,16 +128,22 @@ Working directory relative to the project root where the command runs.
 Executable to spawn, e.g. `npm`, `sh`, `./gradlew`.
 
 ### `args[]`
-Arguments passed to the command. Either a JSON array (needed when an argument itself contains spaces or shell metacharacters):
+Array of arguments passed to the command (quote or separate values containing spaces/metacharacters cleanly):
 
 ```yaml
 args: ["-c", "echo hello && echo world"]
 ```
 
-or a space-separated string for simple cases:
+### `install`
+Optional overrides for the automatic dependency-install step triggered by `type` (`node`, `rust`, `python`):
+
+- `omit` (`node` only) — dependency types to skip, e.g. `["dev"]` (`--omit=dev` for npm, `--prod` for pnpm/yarn/bun).
+- `features` (`rust` only) — cargo features to pass as `--features <value>` to `cargo fetch`.
+- `extra` (`python` only) — optional dependency groups passed as `--extra <value>` (`uv`) or `--with <value>` (`poetry`).
 
 ```yaml
-args: run dev
+install:
+  omit: ["dev"]
 ```
 
 ### `env`
@@ -164,7 +170,7 @@ note: http://localhost:4000
 ```
 
 ### `jsonLog`
-Configures JSON-line formatting for services that emit structured logs (e.g. pino, winston, Spring Boot). Supports a `format` template with `${field}` and dot-path access, an optional `levelField` (colors the line: error=red, warn=yellow, debug=grey), and optional `colors` overrides. Raw lines are always preserved in the log buffer and on disk if `--persist-logs` is set — formatting only affects the TUI display.
+Configures JSON-line formatting for services that emit structured logs (e.g. pino, winston, Spring Boot, ECS). Supports a `format` template with `${field}` (matching both nested objects and literal dotted keys like `${log.level}`), an optional `levelField` (also supports nested paths and literal dotted keys; colors the line: error=red, warn=yellow, debug=grey), and optional `colors` overrides. Raw lines are always preserved in the log buffer and on disk if `--persist-logs` is set — formatting only affects the TUI display.
 
 ```yaml
 jsonLog:
@@ -316,13 +322,26 @@ The single character that triggers the shortcut in the TUI.
 Appears in the bottom status bar and `--help`.
 
 ### `restart`
-A service name. Restarts (or starts, if not running) that service when pressed. Mutually exclusive with `command`.
+A service name (or array of service names to restart in parallel). Restarts (or starts, if not running) the named service(s) when pressed. Mutually exclusive with `command`, `service`+`job`, and `jobs`.
 
 ```yaml
 - key: r
   label: Restart api
   restart: api
 ```
+
+### `service` + `job`
+Runs a single auto-discovered job (`npm:test`, `make:lint`, etc.) in that service's `cwd` inside the TUI split pane. Mutually exclusive with `restart`, `command`, and `jobs`.
+
+```yaml
+- key: t
+  label: Run api tests
+  service: api
+  job: npm:test
+```
+
+### `jobs[]`
+Array of `{ service, job }` entries to start multiple discovered jobs in parallel on a single key press. Mutually exclusive with `restart`, `command`, and `service`+`job`.
 
 ### `command`
 Shell command to run (supports `${name}` substitution from `inputs[]`). Mutually exclusive with `restart`. Can be paired with `cwd` for a working directory.
@@ -349,7 +368,7 @@ Makes the shortcut interactive. Each entry needs a `name`, and optional `label`,
 
 ## Config format options
 
-- `.vibestackr.yaml` or `.vibestack.yml` — parsed as YAML
+- `.vibestackr.yaml` or `.vibestackr.yml` — parsed as YAML
 - `.vibestackr.json` or `.vibestackr` (no extension) — parsed as JSON
 - `--config path` — load any known format by explicit path
 

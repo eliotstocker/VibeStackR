@@ -7,7 +7,7 @@ const fs = require('fs')
 const net = require('net')
 const os = require('os')
 const path = require('path')
-const { createEngine, goInstallReason, rustInstallReason, pythonInstallReason, pythonInstallCommand, interpolateShortcutInputs, normalizeInputOptions } = require('../lib/engine')
+const { createEngine, goInstallReason, rustInstallReason, pythonInstallReason, pythonInstallCommand, interpolateShortcutInputs, normalizeInputOptions, parseEnvContent } = require('../lib/engine')
 
 const NOOP_UI = { write() {}, refreshStatus() {}, destroy() {} }
 const baseArgs = () => ({ exclude: new Set(), only: new Set(), serviceLog: '', persistLogs: false })
@@ -457,10 +457,10 @@ test('runShortcut: jobs[]-type shortcut runs every job, one tab each', async () 
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('runShortcut: command-type shortcut runs a shell command synchronously', async () => {
+test('runShortcut: command-type shortcut runs a shell command asynchronously', async () => {
   const config = { services: [] }
   await withEngine(config, {}, async (engine) => {
-    engine.runShortcut({ key: 'g', label: 'greet', command: 'echo shortcut-output' })
+    await engine.runShortcut({ key: 'g', label: 'greet', command: 'echo shortcut-output' })
     assert.ok(engine.getLogs('run-local').some((l) => l.includes('shortcut-output')))
   })
 })
@@ -576,7 +576,7 @@ test('reloading autoRestart: false -> true applies to the already-running proces
   const svc = (autoRestart) => ({ name: 'web', command: 'sh', args: ['-c', 'while [ ! -f go ]; do sleep 0.05; done; exit 1'], autoRestart })
   await withEngine({ services: [svc(false)] }, {}, async (engine, dir) => {
     engine.spawnService(svc(false))
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
     const summary = await engine.reloadConfig({ services: [svc(true)] })
     assert.deepEqual(summary.restarted, []) // not a spawn-shaping change — no restart needed
     fs.writeFileSync(path.join(dir, 'go'), '')
@@ -724,7 +724,7 @@ test('restart does not leave the killed process\'s in-progress line alongside th
 test('runSync (command shortcuts, install steps) collapses \\r redraws too', async () => {
   const config = { services: [], shortcuts: [{ key: 'p', label: 'progress', command: "printf '\\r1/3\\r2/3\\r3/3\\n'" }] }
   await withEngine(config, {}, async (engine) => {
-    engine.runShortcut(config.shortcuts[0])
+    await engine.runShortcut(config.shortcuts[0])
     // exclude the `running shortcut ...` echo of the command text itself
     const lines = engine.getLogs('run-local').filter((l) => l.includes('/3') && !l.includes('running shortcut'))
     assert.equal(lines.length, 1)
@@ -865,7 +865,211 @@ test('runShortcut: an interactive shortcut runs its command with ${name} substit
     shortcuts: [{ key: 'g', label: 'greet', command: `echo \${msg} > ${marker}`, inputs: [{ name: 'msg' }] }],
   }
   await withEngine(config, {}, async (engine) => {
-    engine.runShortcut(config.shortcuts[0], { msg: 'hello from a shortcut' })
+    await engine.runShortcut(config.shortcuts[0], { msg: 'hello from a shortcut' })
     assert.equal(fs.readFileSync(marker, 'utf8').trim(), 'hello from a shortcut')
   })
+})
+
+test('startAll: a failing install step fails that service cleanly instead of throwing unhandled rejection', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-startall-install-'))
+  fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+  const config = {
+    services: [
+      { name: 'api', type: 'node', cwd: dir, command: 'sh', args: ['-c', 'sleep 30'] },
+      { name: 'ok', command: process.execPath, args: ['-e', 'setTimeout(() => {}, 30000)'] },
+    ],
+  }
+  await withEngine(config, {}, async (engine) => {
+    const origPath = process.env.PATH
+    process.env.PATH = ''
+    try {
+      await engine.startAll()
+    } finally {
+      process.env.PATH = origPath
+    }
+    await waitUntil(() => engine.status.get('api') === 'failed')
+    assert.equal(engine.status.get('api'), 'failed')
+    assert.equal(engine.status.get('ok'), 'ready')
+  })
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('stopService kills a single running service and sets status to stopped', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'sleep 30'] }] }
+  await withEngine(config, {}, async (engine) => {
+    engine.spawnService(config.services[0])
+    await waitUntil(() => engine.children.has('web'))
+    const pid = engine.children.get('web').proc.pid
+    await engine.stopService('web')
+    assert.equal(engine.status.get('web'), 'stopped')
+    assert.equal(engine.children.has('web'), false)
+    assert.throws(() => process.kill(pid, 0))
+  })
+})
+
+test('quit terminates running jobs started via runJob', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-quit-job-'))
+  const pidFile = path.join(dir, 'job.pid')
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { hold: `echo $$ > ${pidFile}; exec sleep 30` } }))
+  const config = { services: [{ name: 'web', cwd: dir, command: 'true' }] }
+  const prevCwd = process.cwd()
+  process.chdir(dir)
+  const engine = createEngine({ config, args: baseArgs() })
+  engine.setUI(NOOP_UI)
+  try {
+    engine.runJob('web', 'npm:hold')
+    await waitUntil(() => fs.existsSync(pidFile))
+    const pid = Number(fs.readFileSync(pidFile, 'utf8').trim())
+    assert.equal(process.kill(pid, 0), true)
+    await engine.quit()
+    await waitUntil(() => { try { process.kill(pid, 0); return false } catch { return true } })
+  } finally {
+    await engine.quit()
+    process.chdir(prevCwd)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('waitForLiveness stops polling if the service exits before liveness times out', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'exit 1'], liveness: { type: 'command', command: 'false', timeout: 1 } }] }
+  await withEngine(config, {}, async (engine) => {
+    engine.spawnService(config.services[0])
+    await waitUntil(() => engine.status.get('web') === 'failed')
+    await new Promise((r) => setTimeout(r, 1200))
+    assert.equal(engine.status.get('web'), 'failed')
+    assert.ok(!engine.getLogs('run-local').some((l) => l.includes('did not become ready')))
+  })
+})
+
+test('getLogs supports case-insensitive substring filter before lines cap', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'echo INFO a; echo ERROR b; echo ERROR c'], oneShot: true }] }
+  await withEngine(config, {}, async (engine) => {
+    await engine.spawnService(config.services[0]).ready
+    assert.deepEqual(engine.getLogs('web', undefined, 'error'), ['ERROR b', 'ERROR c'])
+    assert.deepEqual(engine.getLogs('web', 1, 'error'), ['ERROR c'])
+  })
+})
+
+test('parseEnvContent handles export prefix, whitespace, and matched quotes', () => {
+  const parsed = parseEnvContent('# comment\nexport FOO = "bar baz"\n  BAR=\'qux\'\nEMPTY=\n')
+  assert.deepEqual(parsed, { FOO: 'bar baz', BAR: 'qux', EMPTY: '' })
+})
+
+test('node auto-install supports pnpm lockfile with .vibestackr-node-installed marker', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-pnpm-install-'))
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-pnpm-bin-'))
+  const called = path.join(dir, 'pnpm-called')
+  fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+  fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+  fs.writeFileSync(path.join(binDir, 'pnpm'), `#!/bin/sh\necho "$@" > ${called}\n`)
+  fs.chmodSync(path.join(binDir, 'pnpm'), 0o755)
+  const config = { services: [{ name: 'web', type: 'node', cwd: dir, command: 'true', oneShot: true, install: { omit: ['dev'] } }] }
+  const origPath = process.env.PATH
+  process.env.PATH = `${binDir}:${origPath}`
+  try {
+    await withEngine(config, {}, async (engine) => {
+      await engine.spawnService(config.services[0]).ready
+      assert.equal(fs.readFileSync(called, 'utf8').trim(), 'install --prod')
+      assert.equal(fs.existsSync(path.join(dir, '.vibestackr-node-installed')), true)
+    })
+  } finally {
+    process.env.PATH = origPath
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(binDir, { recursive: true, force: true })
+  }
+})
+
+test('non-zero install exit fails the service, skips marker, and does not spawn command', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-install-nonzero-'))
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-pnpm-fail-bin-'))
+  const spawnedMarker = path.join(dir, 'service-ran')
+  fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+  fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+  fs.writeFileSync(path.join(binDir, 'pnpm'), '#!/bin/sh\necho bad-lockfile >&2\nexit 1\n')
+  fs.chmodSync(path.join(binDir, 'pnpm'), 0o755)
+  const config = { services: [{ name: 'web', type: 'node', cwd: dir, command: 'sh', args: ['-c', `touch ${spawnedMarker}`] }] }
+  const origPath = process.env.PATH
+  process.env.PATH = `${binDir}:${origPath}`
+  try {
+    await withEngine(config, {}, async (engine) => {
+      await engine.spawnService(config.services[0]).ready
+      assert.equal(engine.status.get('web'), 'failed')
+      assert.equal(fs.existsSync(path.join(dir, '.vibestackr-node-installed')), false)
+      assert.equal(fs.existsSync(spawnedMarker), false)
+    })
+  } finally {
+    process.env.PATH = origPath
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(binDir, { recursive: true, force: true })
+  }
+})
+
+test('async install does not block an independent service from starting in parallel', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-async-install-'))
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-async-bin-'))
+  const gate = path.join(dir, 'release-install')
+  const fastMarker = path.join(dir, 'fast-started')
+  fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+  fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+  fs.writeFileSync(path.join(binDir, 'pnpm'), `#!/bin/sh\nwhile [ ! -f ${gate} ]; do sleep 0.05; done\n`)
+  fs.chmodSync(path.join(binDir, 'pnpm'), 0o755)
+  const config = {
+    services: [
+      { name: 'slow-install', type: 'node', cwd: dir, command: 'sh', args: ['-c', 'sleep 10'] },
+      { name: 'fast', command: 'sh', args: ['-c', `touch ${fastMarker}; sleep 10`] },
+    ],
+  }
+  const origPath = process.env.PATH
+  process.env.PATH = `${binDir}:${origPath}`
+  try {
+    await withEngine(config, {}, async (engine) => {
+      await engine.startAll()
+      await waitUntil(() => fs.existsSync(fastMarker))
+      assert.equal(engine.status.get('fast'), 'ready')
+      assert.equal(engine.status.get('slow-install'), 'starting')
+      fs.writeFileSync(gate, '')
+      await waitUntil(() => engine.children.has('slow-install'))
+      assert.equal(engine.status.get('slow-install'), 'ready')
+    })
+  } finally {
+    process.env.PATH = origPath
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(binDir, { recursive: true, force: true })
+  }
+})
+
+test('onReady runs asynchronously in service.cwd with service.env', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-onready-'))
+  const out = path.join(dir, 'ready.out')
+  const config = {
+    services: [{
+      name: 'web',
+      cwd: dir,
+      command: 'sh',
+      args: ['-c', 'sleep 10'],
+      env: { READY_VAL: 'hello-ready' },
+      onReady: `pwd > ${out} && echo "$READY_VAL" >> ${out}`,
+    }],
+  }
+  try {
+    await withEngine(config, {}, async (engine) => {
+      await engine.spawnService(config.services[0]).ready
+      const text = fs.readFileSync(out, 'utf8').trim().split('\n')
+      assert.equal(fs.realpathSync(text[0]), fs.realpathSync(dir))
+      assert.equal(text[1], 'hello-ready')
+    })
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('commandExists via warnings handles shell metacharacters safely', () => {
+  const config = {
+    services: [],
+    warnings: [{ message: 'weird-missing', when: [{ commandMissing: 'foo;echo_hacked' }] }],
+  }
+  const engine = createEngine({ config, args: baseArgs() })
+  engine.setUI(NOOP_UI)
+  engine.printWarnings()
+  assert.ok(engine.getLogs('run-local').some((l) => l.includes('weird-missing')))
 })

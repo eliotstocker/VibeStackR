@@ -49,11 +49,11 @@ async function withMcpClient(config, fn) {
   }
 }
 
-test('lists all 13 tools', async () => {
+test('lists all 14 tools', async () => {
   await withMcpClient({ services: [], shortcuts: [] }, async ({ client }) => {
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
-    assert.deepEqual(names, ['get_config_schema', 'get_job_status', 'get_logs', 'get_services', 'get_status', 'list_scripts', 'list_shortcuts', 'reload_config', 'restart_service', 'run_script', 'run_shortcut', 'start_daemon', 'stop_daemon'].sort())
+    assert.deepEqual(names, ['get_config_schema', 'get_job_status', 'get_logs', 'get_services', 'get_status', 'list_scripts', 'list_shortcuts', 'reload_config', 'restart_service', 'run_script', 'run_shortcut', 'start_daemon', 'stop_daemon', 'stop_service'].sort())
   })
 })
 
@@ -100,14 +100,14 @@ test('get_status / restart_service / list_shortcuts / run_shortcut / get_logs ro
     assert.deepEqual(toolText(status1), {})
 
     engine.spawnService(config.services[0])
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
 
     const status2 = await client.callTool({ name: 'get_status', arguments: {} })
-    assert.equal(toolText(status2).web, 'starting')
+    assert.equal(toolText(status2).web, 'ready')
 
     const firstPid = engine.children.get('web').proc.pid
     const restarted = await client.callTool({ name: 'restart_service', arguments: { name: 'web' } })
-    assert.equal(toolText(restarted).status, 'starting')
+    assert.equal(toolText(restarted).status, 'ready')
     await waitUntil(() => engine.children.get('web').proc.pid !== firstPid)
 
     const shortcuts = await client.callTool({ name: 'list_shortcuts', arguments: {} })
@@ -250,4 +250,22 @@ test('tool calls return a clear error (not a crash) when no vibestackr TUI is ru
     await client.close()
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('stop_service stops a single service and get_logs supports filter', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'echo "INFO up"; echo "WARN slow"; sleep 10'] }], shortcuts: [] }
+  await withMcpClient(config, async ({ client, engine }) => {
+    engine.spawnService(config.services[0])
+    await waitUntil(() => engine.getLogs('web').includes('WARN slow'))
+
+    const filtered = await client.callTool({ name: 'get_logs', arguments: { name: 'web', filter: 'warn' } })
+    assert.deepEqual(toolText(filtered).lines, ['WARN slow'])
+
+    const stopped = await client.callTool({ name: 'stop_service', arguments: { name: 'web' } })
+    assert.equal(toolText(stopped).status, 'stopped')
+    assert.equal(engine.children.has('web'), false)
+
+    const badStop = await client.callTool({ name: 'stop_service', arguments: { name: 'nope' } })
+    assert.equal(badStop.isError, true)
+  })
 })

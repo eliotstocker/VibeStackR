@@ -4,7 +4,8 @@
   "description": "A portable TUI that brings up your entire local dev stack with one command — services, dependency order, liveness checks, and keyboard shortcuts, all driven by a single config file.",
   "url": "https://vibestac.kr",
   "github": "https://github.com/eliotstocker/VibeStackR",
-  "favicon": "💻",
+  "favicon": "assets/favicon.svg",
+  "logo": "assets/logo.svg",
   "theme": {
     "mode": "light",
     "gradientFrom": "#ff6ec7",

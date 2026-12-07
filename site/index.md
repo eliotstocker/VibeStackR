@@ -27,7 +27,7 @@ Everything your local stack needs in one portable TUI.
 
 :::features
 ### Dependency-ordered startup
-Declare `dependsOn` between services, and on installed tools.
+Declare `dependsOn` between services, and on installed tools. Auto-installs dependencies on first run or lockfile change (`npm`, `pnpm`, `yarn`, `bun`, `go`, `rust`, `python`).
 
 ### Real liveness checks
 Port, HTTP, or command checks flip a service to *ready*.
@@ -39,17 +39,17 @@ Migrations, builds, one-off docker runs — mark them `oneShot` and they run to 
 Restart a service or run an arbitrary command with a shortcut key, or from your agent. Need a value at run time? Prompt for it with a text box, or a dropdown of fixed `options`.
 
 ### Background & reattach
-Detach the UI and the stack keeps running as a daemon; run `npx vibestackr` again from anywhere in the project to reattach.
+Detach the UI and the stack keeps running as a daemon; run `npx vibestackr` again from anywhere in the project to reattach, or inspect and manage it straight from your shell with `status`, `logs [-f]`, `restart`, `stop [service]`, and `reload`.
 
 ### Per-service logs
-Every service gets its own scrollback tab, with an optional `--persist-logs` if you want them on disk too. Progress bars and spinners redraw in place instead of repeating a line per frame, and a line still being written shows up live.
+Every service gets its own scrollback tab, with `/` filtering, `Shift+C` view clearing, `Shift+K` single-service stopping, and an optional `--persist-logs` if you want them on disk too. Progress bars and spinners redraw in place instead of repeating a line per frame, and a line still being written shows up live.
 :::
 
 ## Built for you *and* your AI coding agent {#agents}
 
 Not a human-facing Terminal UI with an API bolted on after the fact — the agent-facing surface is a first-class citizen.
 
-- `vibestackr init` hands an agent the job of writing your config in the first place.
+- `vibestackr init` hands an agent the job of writing your config in the first place (or `vibestackr mcp --init` to just wire up project MCP configs).
 - `vibestackr mcp` lets an agent read status/logs, restart a service, or trigger a shortcut mid-session, without leaving its own context.
 - `vibestackr config "add a postgres docker instance and make the java service depend on it"` updates your config file using your installed agent CLI.
 

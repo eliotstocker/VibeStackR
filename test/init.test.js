@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
-const { buildPrompt, buildUpdatePrompt, main, configMain, detectCli, CLI_INVOCATIONS, ensureMcpConfig } = require('../lib/init')
+const { buildPrompt, buildUpdatePrompt, main, configMain, detectCli, detectClis, parseCliChoice, chooseCli, CLI_INVOCATIONS, ensureMcpConfig } = require('../lib/init')
 
 // detectCli() shells out to `sh -c "command -v <name>"`, which resolves
 // against the CURRENT process's PATH — these tests manipulate PATH to
@@ -95,7 +95,57 @@ test('detectCli respects CLI_INVOCATIONS priority order when multiple are "insta
 test('detectCli returns null when none of the six are on PATH', () => {
   withPath('/usr/bin:/bin', () => {
     assert.equal(detectCli(), null)
+    assert.deepEqual(detectClis(), [])
   })
+})
+
+test('detectClis returns all installed CLIs in priority order', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-init-multi-'))
+  for (const name of ['codex', 'claude', 'pi']) {
+    fs.writeFileSync(path.join(dir, name), '#!/bin/sh\necho fake\n')
+    fs.chmodSync(path.join(dir, name), 0o755)
+  }
+  try {
+    withPath(`${dir}:/usr/bin:/bin`, () => {
+      assert.deepEqual(detectClis().map((c) => c.name), ['pi', 'claude', 'codex'])
+    })
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('parseCliChoice accepts empty default, 1-based index, or case-insensitive CLI name', () => {
+  const clis = [
+    CLI_INVOCATIONS.find((c) => c.name === 'pi'),
+    CLI_INVOCATIONS.find((c) => c.name === 'claude'),
+    CLI_INVOCATIONS.find((c) => c.name === 'codex'),
+  ]
+  assert.equal(parseCliChoice('', clis).name, 'pi')
+  assert.equal(parseCliChoice('  ', clis).name, 'pi')
+  assert.equal(parseCliChoice('2', clis).name, 'claude')
+  assert.equal(parseCliChoice('CODEX', clis).name, 'codex')
+  assert.equal(parseCliChoice('0', clis), null)
+  assert.equal(parseCliChoice('4', clis), null)
+  assert.equal(parseCliChoice('nope', clis), null)
+})
+
+test('chooseCli handles 0, 1, and multiple CLIs (re-prompting on invalid choice)', async () => {
+  const pi = CLI_INVOCATIONS.find((c) => c.name === 'pi')
+  const claude = CLI_INVOCATIONS.find((c) => c.name === 'claude')
+  const codex = CLI_INVOCATIONS.find((c) => c.name === 'codex')
+
+  assert.equal(await chooseCli([]), null)
+  assert.equal(await chooseCli([claude]), claude)
+
+  const answers = ['invalid', '99', '3']
+  const picked = await chooseCli([pi, claude, codex], { ask: async () => answers.shift() })
+  assert.equal(picked, codex)
+
+  const defaultPicked = await chooseCli([pi, claude], { ask: async () => '' })
+  assert.equal(defaultPicked, pi)
+
+  // Non-interactive (no ask hook and no TTY) picks priority default without hanging
+  assert.equal(await chooseCli([pi, claude]), pi)
 })
 
 test('ensureMcpConfig writes .mcp.json and .agents/mcp_config.json', () => {

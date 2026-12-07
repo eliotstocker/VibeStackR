@@ -4,6 +4,9 @@
   "description": "A Simple UI, Task Runner, and MCP server that brings up your local stack in dependency order, watches liveness, wires up keyboard shortcuts, and lets your agent see exactly what you can see. All driven by a single config file in your monorepo or meta-repo — your agent can write that config for you, drive and observe the stack via MCP, and reload it on the fly, no restart needed.",
   "license": "MIT",
   "author": "Eliot Stocker",
+  "engines": {
+    "node": ">=18.17.0"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/eliotstocker/VibeStackR.git"
@@ -38,10 +41,9 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "marked": "^18.0.7",
-    "semantic-release": "^24.2.0",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/git": "^10.0.1",
+    "semantic-release": "^24.2.0",
     "stackr-site": "git+https://github.com/eliotstocker/stackr-site.git"
   }
 }

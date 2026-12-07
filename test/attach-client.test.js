@@ -65,7 +65,7 @@ test('init() populates included() from the daemon, and pollOnce() populates stat
   const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'sleep 10'] }] }
   await withDaemon(config, async ({ engine, root }) => {
     engine.spawnService(config.services[0])
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
 
     const attach = createAttachClient({ config, root })
     assert.equal(attach.included('web'), false) // no init() yet
@@ -74,7 +74,7 @@ test('init() populates included() from the daemon, and pollOnce() populates stat
     assert.equal(attach.included('never-configured'), false)
     assert.equal(attach.status.has('web'), false) // init() alone doesn't touch status
     await attach.pollOnce()
-    assert.equal(attach.status.get('web'), 'starting')
+    assert.equal(attach.status.get('web'), 'ready')
   })
 })
 
@@ -207,7 +207,7 @@ test('detach() stops polling and destroys the local UI, without touching the dae
   const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'sleep 10'] }] }
   await withDaemon(config, async ({ engine, root, isQuit }) => {
     engine.spawnService(config.services[0])
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
 
     const attach = createAttachClient({ config, root })
     const { ui, isDestroyed } = fakeUI()
@@ -218,7 +218,7 @@ test('detach() stops polling and destroys the local UI, without touching the dae
     attach.detach()
     assert.ok(isDestroyed())
     assert.equal(isQuit(), false)
-    assert.equal(engine.status.get('web'), 'starting') // daemon's own service untouched
+    assert.equal(engine.status.get('web'), 'ready') // daemon's own service untouched
   })
 })
 
@@ -230,5 +230,59 @@ test('quit() asks the daemon to fully stop', async () => {
     attach.setUI(ui)
     await attach.quit()
     await waitUntil(isQuit)
+  })
+})
+
+test('reloadConfig bumping configVersion triggers onServicesChanged even when service names stay identical', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'sleep 10'] }], shortcuts: [] }
+  await withDaemon(config, async ({ engine, root }) => {
+    let rebuildCount = 0
+    const attach = createAttachClient({ config, root, onServicesChanged: () => { rebuildCount++ } })
+    await attach.init()
+    await attach.pollOnce()
+    assert.equal(rebuildCount, 0)
+
+    await engine.reloadConfig({
+      services: config.services,
+      shortcuts: [{ key: 'g', label: 'greet', command: 'echo hi' }],
+    })
+    await attach.pollOnce()
+    assert.equal(rebuildCount, 1)
+  })
+})
+
+test('pollOnce triggers onDisconnect once when daemon is unreachable and skips tail calls', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vibestackr-attach-disc-'))
+  try {
+    let disconnects = 0
+    const attach = createAttachClient({
+      config: { services: [{ name: 'web', command: 'true' }] },
+      root,
+      onDisconnect: () => { disconnects++ },
+    })
+    await attach.pollOnce()
+    await attach.pollOnce()
+    assert.equal(disconnects, 1)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('pollOnce batches status, tails, partials, and configVersion via poll', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'echo line-one; sleep 10'] }] }
+  await withDaemon(config, async ({ engine, root }) => {
+    engine.spawnService(config.services[0])
+    await waitUntil(() => engine.getLogs('web').includes('line-one'))
+
+    let rebuilds = 0
+    const attach = createAttachClient({ config, root, onServicesChanged: () => { rebuilds++ } })
+    const { ui, written } = fakeUI()
+    attach.setUI(ui)
+    await attach.init()
+    await attach.pollOnce()
+
+    assert.equal(attach.status.get('web'), 'ready')
+    assert.ok(written.some((w) => w.tab === 'web' && w.line === 'line-one'))
+    assert.equal(rebuilds, 0)
   })
 })

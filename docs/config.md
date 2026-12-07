@@ -30,10 +30,13 @@ Top-level fields:
 | `type` | Free-form label. Some values additionally trigger an automatic dependency-install step before the service first starts (and again if its manifest changes) — see below. |
 | `cwd` | Working directory, relative to the project root. |
 | `args` | Array of command-line arguments. |
-| `env` | Extra environment variables merged over `process.env`, for this service only. |
+| `env` | Extra environment variables merged over `process.env` and `envFile`, for this service only. |
+| `envFile` | Path to a `.env` file (relative to project root) loaded into this service's env (`env{}` wins on conflict). |
 | `note` | One-line description pinned atop the service's tab (e.g. its URL) and in its startup log line. |
 | `oneShot` | `true` for a job that's expected to exit (a build, a migration, a `docker run`) rather than run forever. |
 | `watcher` | `true` if this service auto-restarts/reloads itself on file changes (nodemon, vite/webpack HMR, spring-boot devtools, etc). Purely informational — vibestackr doesn't implement the watching itself, just surfaces the fact (e.g. via the `get_services` MCP tool). |
+| `autoRestart` | If `true`, automatically respawns a non-`oneShot` service with exponential backoff (`1s` -> `30s`) if it exits unexpectedly. |
+| `install` | Extra options for automatic dependency install: `omit` (`node`), `features` (`rust`), `extra` (`python`). |
 | `dependsOn[]` | Other service names that must be ready before this one starts. |
 | `liveness` | How vibestackr decides the service is ready — see below. |
 | `onSuccess` | Shell command run once a `oneShot` service's process exits with code 0. Fires on exit, not on liveness. |
@@ -49,7 +52,7 @@ vibestackr drops next to it — `.vibestackr-<type>-installed` for go/rust/pytho
 
 | `type` | Manifest checked | Install command |
 | --- | --- | --- |
-| `node` | `package-lock.json` / `npm-shrinkwrap.json` (or just `node_modules` missing) | `npm install` |
+| `node` | `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`/`bun.lockb`, `package-lock.json`/`npm-shrinkwrap.json` (or `node_modules` missing) | `pnpm install` / `yarn install` / `bun install` / `npm install` |
 | `go` | `go.sum` (or `go.mod`) | `go mod download` |
 | `rust` | `Cargo.lock` (or `Cargo.toml`) | `cargo fetch` |
 | `python` | `uv.lock`, `poetry.lock`, `Pipfile.lock`, or `requirements.txt`, in that priority order | `uv sync`, `poetry install`, `pipenv install`, or `pip install -r requirements.txt` respectively |
@@ -93,12 +96,12 @@ service names). `message` (and `commandFails.command`/`args`) support
 
 ```json
 { "key": "r", "label": "restart api", "restart": "api" }
+{ "key": "b", "label": "restart backend", "restart": ["api", "worker"] }
+{ "key": "t", "label": "run api tests", "service": "api", "job": "npm:test" }
 { "key": "g", "label": "regenerate clients", "command": "npm run generate:api", "cwd": "api" }
 ```
 
-`restart` (name of a service to restart, or start if not running) and
-`command` (a literal shell command, run with `cwd` relative to the project
-root) are mutually exclusive.
+Each shortcut picks one mutually exclusive action: `restart` (service name or array of names), `service`+`job` (a single auto-discovered job), `jobs` (array of `{ service, job }` to launch in parallel), or `command` (a literal shell command, run with `cwd` relative to the project root).
 
 ### Interactive shortcuts (`inputs[]`)
 
@@ -155,9 +158,11 @@ encoder, pino, winston, etc.), reformat it for display:
 ```
 
 - `format` (required) — template built from the parsed JSON fields.
-  `${field}` supports dot-path for nested fields (`${context.requestId}`),
-  `@`-prefixed ECS-style fields (`${@timestamp}`), and `${field:-default}`.
-- `levelField` — which field holds the log level, used to color the whole
+  `${field}` matches both nested objects (`${context.requestId}`) and literal
+  dotted keys (e.g. ECS `${log.level}`), `@`-prefixed fields (`${@timestamp}`),
+  and `${field:-default}`.
+- `levelField` — which field holds the log level (supports both nested paths
+  and literal dotted keys, e.g. ECS `"log.level"`), used to color the whole
   line (case-insensitive: `error`/`fatal`/`severe` → red, `warn`/`warning` →
   yellow, `debug`/`trace` → grey, anything else uncolored). Defaults to
   `"level"`.

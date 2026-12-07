@@ -116,9 +116,30 @@ test('--help prints usage and exits 0', async () => {
   })
 })
 
+test('--help prints usage and exits 0 even with no config in directory', async () => {
+  await withTmpDir(async (dir) => {
+    const { code, stdout } = await runToCompletion(['--help'], dir)
+    assert.equal(code, 0)
+    assert.match(stdout, /vibestackr/)
+    assert.match(stdout, /--persist-logs/)
+  })
+})
+
+test('--version prints package version and exits 0 without a config', async () => {
+  await withTmpDir(async (dir) => {
+    const { version } = require('../package.json')
+    const res1 = await runToCompletion(['--version'], dir)
+    assert.equal(res1.code, 0)
+    assert.equal(res1.stdout.trim(), version)
+    const res2 = await runToCompletion(['-v'], dir)
+    assert.equal(res2.code, 0)
+    assert.equal(res2.stdout.trim(), version)
+  })
+})
+
 test('exits 1 with a clear error when no config exists', async () => {
   await withTmpDir(async (dir) => {
-    const { code, stderr } = await runToCompletion(['--help'], dir)
+    const { code, stderr } = await runToCompletion(['--background'], dir)
     assert.equal(code, 1)
     assert.match(stderr, /no config found/)
   })
@@ -128,7 +149,7 @@ test('exits 1 with a clear error when more than one config exists', async () => 
   await withTmpDir(async (dir) => {
     fs.writeFileSync(path.join(dir, '.vibestackr.json'), '{"services":[]}')
     fs.writeFileSync(path.join(dir, '.vibestackr.yaml'), 'services: []\n')
-    const { code, stderr } = await runToCompletion(['--help'], dir)
+    const { code, stderr } = await runToCompletion(['--background'], dir)
     assert.equal(code, 1)
     assert.match(stderr, /multiple configs found/)
   })
@@ -271,5 +292,133 @@ test('vibestackr stop with nothing running exits 1 with a clear error', async ()
     const { code, stderr } = await stopDaemon(dir)
     assert.equal(code, 1)
     assert.match(stderr, /isn't running/)
+  })
+})
+
+test('vibestackr mcp --init configures project MCP files as alias for init --mcp', async () => {
+  await withTmpDir(async (dir) => {
+    const { code } = await runToCompletion(['mcp', '--init'], dir)
+    assert.equal(code, 0)
+    assert.equal(fs.existsSync(path.join(dir, '.mcp.json')), true)
+    assert.equal(fs.existsSync(path.join(dir, '.agents', 'mcp_config.json')), true)
+  })
+})
+
+test('vibestackr status and logs subcommands query a running daemon', async () => {
+  await withTmpDir(async (dir) => {
+    const config = {
+      services: [
+        { name: 'web', type: 'shell', cwd: '.', command: 'sh', args: ['-c', 'echo "INFO booted"; echo "ERROR oops"; echo $$ > web.pid; sleep 30'], note: 'http://localhost:3000' },
+      ],
+    }
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify(config))
+    const webPid = path.join(dir, 'web.pid')
+
+    await runInteractive(['--background'], dir, () => fs.existsSync(webPid))
+
+    const statusText = await runToCompletion(['status'], dir)
+    assert.equal(statusText.code, 0)
+    assert.match(statusText.stdout, /web: ready \(http:\/\/localhost:3000\)/)
+
+    const statusJson = await runToCompletion(['status', '--json'], dir)
+    assert.equal(statusJson.code, 0)
+    const parsed = JSON.parse(statusJson.stdout)
+    assert.equal(parsed[0].name, 'web')
+    assert.equal(parsed[0].status, 'ready')
+
+    const logsRes = await runToCompletion(['logs', 'web', '--filter', 'error', '-n', '1'], dir)
+    assert.equal(logsRes.code, 0)
+    assert.equal(logsRes.stdout.trim(), 'ERROR oops')
+
+    await stopDaemon(dir)
+  })
+})
+
+test('vibestackr status/logs accept -c/--config, and restart/stop <service> act on a single service', async () => {
+  await withTmpDir(async (dir) => {
+    const config = {
+      services: [
+        { name: 'web', type: 'shell', cwd: '.', command: 'sh', args: ['-c', 'echo $$ > web.pid; sleep 30'] },
+        { name: 'worker', type: 'shell', cwd: '.', command: 'sh', args: ['-c', 'echo $$ > worker.pid; sleep 30'] },
+      ],
+    }
+    fs.writeFileSync(path.join(dir, 'custom.json'), JSON.stringify(config))
+    const webPid = path.join(dir, 'web.pid')
+    const workerPid = path.join(dir, 'worker.pid')
+
+    await runInteractive(['-c', 'custom.json', '--background'], dir, () => fs.existsSync(webPid) && fs.existsSync(workerPid))
+    const firstWebPid = fs.readFileSync(webPid, 'utf8').trim()
+    const workerPidVal = Number(fs.readFileSync(workerPid, 'utf8').trim())
+
+    const statusRes = await runToCompletion(['status', '-c', 'custom.json'], dir)
+    assert.equal(statusRes.code, 0)
+    assert.match(statusRes.stdout, /web: ready/)
+
+    const restartRes = await runToCompletion(['restart', 'web', '-c', 'custom.json'], dir)
+    assert.equal(restartRes.code, 0)
+    assert.match(restartRes.stdout, /restarted web/)
+    const start = Date.now()
+    while (fs.readFileSync(webPid, 'utf8').trim() === firstWebPid) {
+      if (Date.now() - start > 3000) throw new Error('web pid did not change on restart')
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    assert.equal(process.kill(workerPidVal, 0), true)
+
+    const stopOne = await runToCompletion(['stop', 'web', '-c', 'custom.json'], dir)
+    assert.equal(stopOne.code, 0)
+    assert.match(stopOne.stdout, /stopped web/)
+    assert.equal(process.kill(workerPidVal, 0), true) // worker still up
+
+    const logsRes = await runToCompletion(['logs', 'run-local', '-c', 'custom.json'], dir)
+    assert.equal(logsRes.code, 0)
+
+    await runToCompletion(['stop', '-c', 'custom.json'], dir)
+    assert.throws(() => process.kill(workerPidVal, 0))
+  })
+})
+
+test('vibestackr logs -f follows live output and exits cleanly on SIGINT', async () => {
+  await withTmpDir(async (dir) => {
+    const trigger = path.join(dir, 'emit-second')
+    const config = {
+      services: [
+        { name: 'web', type: 'shell', cwd: '.', command: 'sh', args: ['-c', `echo first-line; while [ ! -f ${trigger} ]; do sleep 0.05; done; echo second-line; sleep 30`] },
+      ],
+    }
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify(config))
+    await runToCompletion(['--background'], dir)
+
+    const followProc = spawn('node', [BIN, 'logs', 'web', '-f'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = ''
+    followProc.stdout.on('data', (d) => { out += d })
+    const exited = new Promise((resolve) => followProc.on('exit', resolve))
+
+    const start = Date.now()
+    while (!out.includes('first-line')) {
+      if (Date.now() - start > 4000) throw new Error('logs -f never printed first-line')
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    fs.writeFileSync(trigger, '')
+    while (!out.includes('second-line')) {
+      if (Date.now() - start > 4000) throw new Error('logs -f never streamed second-line')
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    followProc.kill('SIGINT')
+    const code = await exited
+    assert.equal(code, 0)
+
+    await stopDaemon(dir)
+  })
+})
+
+test('vibestackr mcp --init from a subdirectory targets the project root', async () => {
+  await withTmpDir(async (dir) => {
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify({ services: [] }))
+    const sub = path.join(dir, 'packages', 'api')
+    fs.mkdirSync(sub, { recursive: true })
+    const { code } = await runToCompletion(['mcp', '--init'], sub)
+    assert.equal(code, 0)
+    assert.equal(fs.existsSync(path.join(dir, '.mcp.json')), true)
+    assert.equal(fs.existsSync(path.join(sub, '.mcp.json')), false)
   })
 })

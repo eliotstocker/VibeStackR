@@ -104,11 +104,11 @@
       "properties": {
         "format": {
           "type": "string",
-          "description": "Template built from the parsed JSON fields, e.g. '${time} [${level}] ${message}'. ${field} supports dot-path for nested fields (${context.requestId}) and ${field:-default}."
+          "description": "Template built from the parsed JSON fields, e.g. '${time} [${level}] ${message}'. ${field} matches both nested objects and literal dotted keys (e.g. ECS '${log.level}' or '${context.requestId}'), and supports ${field:-default}."
         },
         "levelField": {
           "type": "string",
-          "description": "Field holding the log level, used to color the whole formatted line (case-insensitive: error/fatal/severe=red, warn/warning=yellow, debug/trace=grey, anything else uncolored). Defaults to 'level'."
+          "description": "Field holding the log level (supports nested paths and literal dotted keys, e.g. ECS 'log.level'), used to color the whole formatted line (case-insensitive: error/fatal/severe=red, warn/warning=yellow, debug/trace=grey, anything else uncolored). Defaults to 'level'."
         },
         "colors": {
           "type": "object",

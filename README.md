@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="site/assets/logo.svg" alt="vibestackr logo" width="112" />
+</p>
+
 # vibestackr
 
 [![npm version](https://img.shields.io/npm/v/vibestackr.svg)](https://www.npmjs.com/package/vibestackr)
@@ -57,16 +61,19 @@ npx vibestackr init
 | Command | Description |
 | --- | --- |
 | `vibestackr` | Start the stack (or attach to one already running) and open the TUI. |
-| `vibestackr init` | Hand an AI coding agent the job of writing `.vibestackr.yaml` from scratch by inspecting your repo. Pass `--mcp` to update MCP config files only, or `--agents` to update `AGENTS.md` instruction files only (`vibestackr init --mcp --agents`). |
+| `vibestackr status [--json]` | Print the live status of each configured service from the running daemon. |
+| `vibestackr logs <service> [-n N] [--filter text] [-f]` | Print buffered logs (or follow live output with `-f`) for a service from the running daemon. |
+| `vibestackr restart <service>` | Restart a single service (or start it, if not running) without touching the rest of the stack. |
+| `vibestackr init` | Hand an AI coding agent the job of writing `.vibestackr.yaml` from scratch by inspecting your repo (prompts you to pick if multiple agent CLIs are installed). Pass `--mcp` to update MCP config files only, or `--agents` to update `AGENTS.md` instruction files only (`vibestackr init --mcp --agents`). |
 | `vibestackr config "<description>"` | Hand an agent a targeted edit to an existing config instead of a from-scratch rewrite. |
-| `vibestackr mcp` | Run the MCP server, exposing the running stack to AI coding agents. |
-| `vibestackr stop` | Stop the background stack and every service in it. |
+| `vibestackr mcp` | Run the MCP server, exposing the running stack to AI coding agents. Pass `--init` as a shorthand for `vibestackr init --mcp`. |
+| `vibestackr stop [service]` | Stop the background stack (or a single named service without stopping the daemon). |
 | `vibestackr reload` | Apply a config (or `.env`) edit to the running stack without restarting it. Starts new services and restarts only the ones whose command or resolved env actually changed. |
 
 Flags (apply to the default/start command, and only take effect when
 starting a *new* stack): `-c, --config <path>`, `-b, --background`,
 `-e, --exclude <name>`, `-o, --only <name>`, `--persist-logs`,
-`--service-log`. Run `vibestackr --help` for details, including your
+`--service-log`, `-v, --version`. Run `vibestackr --help` for details, including your
 project's own configured shortcuts.
 
 ## One YAML file, your whole stack
@@ -110,8 +117,9 @@ status, read the logs, debug the issue, and iterate.
 Always available: **q** / **Ctrl+C** stop everything, **b** background
 (stack keeps running, re-run vibestackr to reattach), **Shift+R** reload
 config without restarting the stack, **Shift+S** pick a service to restart
-from a popover list, **Shift+J** run an auto-discovered job (npm scripts,
-Make/Gradle/Cargo/Python targets) in a split pane, **Shift+O** show the
+from a popover list, **Shift+K** pick a running service to stop, **Shift+J** run an auto-discovered job (npm scripts,
+Make/Gradle/Cargo/Python targets) in a split pane, **/** filter the active
+tab's logs, **Shift+C** clear the active tab's view, **Shift+O** show the
 status bar's full overflow, **Tab** / **←→** / **1-9** switch tabs, **↑↓**
 scroll one line, **Page Up/Down** scroll a page, **Home/End** jump to top /
 back to the live tail. While a popover is open, **q** / **b** / **Shift+R**
@@ -171,10 +179,10 @@ enough.
 `vibestackr mcp` exposes the running stack to AI coding agents over the
 [Model Context Protocol](https://modelcontextprotocol.io): `start_daemon`,
 `stop_daemon`, `get_config_schema`, `get_status`, `get_logs`,
-`get_services`, `restart_service`, `reload_config`, `list_shortcuts`,
+`get_services`, `restart_service`, `stop_service`, `reload_config`, `list_shortcuts`,
 `run_shortcut`, `list_scripts`, `run_script`, `get_job_status`. `get_logs`
 also returns the line still being written (a progress bar mid-redraw, a
-prompt waiting for input), so an agent can tell a slow job from a hung one.
+prompt waiting for input) and supports an optional `filter` substring.
 `run_shortcut` rejects any input value outside its `options` list.
 Register it as a project-scoped MCP server
 (e.g. in `.mcp.json`, `.agents/mcp_config.json`, or `.opencode/opencode.json`, so it's spawned with your project as its working

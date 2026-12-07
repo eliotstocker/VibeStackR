@@ -105,3 +105,44 @@ test('discoverJobs: sources combine when multiple manifests coexist in the same 
   const jobs = discoverJobs({ cwd: dir })
   assert.deepEqual(jobs.map((j) => j.id).sort(), ['make:build', 'npm:build'])
 })
+
+test('discoverJobs: uses pnpm/yarn/bun command when matching lockfile exists', () => {
+  for (const [lockfile, expectedPm] of [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun']]) {
+    const dir = tmpDir()
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }))
+    fs.writeFileSync(path.join(dir, lockfile), '')
+    assert.deepEqual(discoverJobs({ cwd: dir }), [
+      { id: 'npm:dev', source: 'npm', label: 'dev', command: expectedPm, args: ['run', 'dev'] },
+    ])
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('discoverJobs: Gradle discovers hyphenated tasks.register names and skips commented tasks', () => {
+  const dir = tmpDir()
+  fs.writeFileSync(path.join(dir, 'build.gradle.kts'), '// tasks.register("ignored-comment")\ntasks.register("boot-run") {\n}\n')
+  assert.deepEqual(discoverJobs({ cwd: dir }), [
+    { id: 'gradle:boot-run', source: 'gradle', label: 'boot-run', command: 'gradle', args: ['boot-run'] },
+  ])
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('discoverJobs: Python supports Pipfile.lock and .venv/bin scripts', () => {
+  const pipenvDir = tmpDir()
+  fs.writeFileSync(path.join(pipenvDir, 'pyproject.toml'), '[project.scripts]\nserve = "app:main"\n')
+  fs.writeFileSync(path.join(pipenvDir, 'Pipfile.lock'), '')
+  assert.deepEqual(discoverJobs({ cwd: pipenvDir }), [
+    { id: 'python:serve', source: 'python', label: 'serve', command: 'pipenv', args: ['run', 'serve'] },
+  ])
+  fs.rmSync(pipenvDir, { recursive: true, force: true })
+
+  const venvDir = tmpDir()
+  fs.writeFileSync(path.join(venvDir, 'pyproject.toml'), '[project.scripts]\nserve = "app:main"\n')
+  fs.mkdirSync(path.join(venvDir, '.venv', 'bin'), { recursive: true })
+  const binScript = path.join(venvDir, '.venv', 'bin', 'serve')
+  fs.writeFileSync(binScript, '#!/bin/sh\n')
+  assert.deepEqual(discoverJobs({ cwd: venvDir }), [
+    { id: 'python:serve', source: 'python', label: 'serve', command: binScript, args: [] },
+  ])
+  fs.rmSync(venvDir, { recursive: true, force: true })
+})

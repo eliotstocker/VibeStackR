@@ -24,8 +24,11 @@ provided by whatever project drops `vibestackr` into itself.
 
 ## Layout
 - `bin/vibestackr` — entry point. Routes subcommands: no arg → start-or-attach
-  a TUI, `mcp` → the MCP server, `init` → agent-assisted config generation,
-  `stop` → tell a running daemon to fully shut down. The default path always
+  a TUI, `status` → print live service status, `logs` → print buffered logs,
+  `reload` → reload config into running daemon, `mcp` → the MCP server (or
+  `--init` to configure project MCP files), `init` → agent-assisted config
+  generation, `config` → agent-assisted config edit, `stop` → tell a running
+  daemon to fully shut down. The default path always
   re-invokes itself as a detached `--daemon` (a hidden flag, not in `--help`)
   the first time, then either exits (`--background`) or attaches a TUI to
   it — see "Daemon / attach architecture" below. Parses CLI flags for the TUI
@@ -89,9 +92,12 @@ provided by whatever project drops `vibestackr` into itself.
   `exit`, not its stream's `end` — an orphaned grandchild can hold the pipe
   open long after a restart. Cursor-up multi-line redraws (CSI nA) are
   deliberately not handled.
+- `lib/daemon.js` — shared detached daemon spawn (`startDaemon`) and
+  graceful shutdown (`stopDaemon`) helpers used by `bin/vibestackr` and
+  `lib/mcp-server.js`.
 - `lib/control-socket.js` — the engine-facing side of the MCP integration.
   Runs inside the daemon process; exposes `status`/`logs`/`tail`/`restart`/
-  `shortcuts`/`run_shortcut`/`list_jobs`/`run_job`/`job_status`/`quit` over a
+  `stop`/`shortcuts`/`run_shortcut`/`list_jobs`/`run_job`/`job_status`/`quit` over a
   Unix domain socket at
   `~/.vibestackr/sockets/<sha1(realpath(root))>.sock`. Also exports
   `requestSocket(root, method, params)`, the client side of that same
@@ -248,10 +254,11 @@ response has a chance to flush before the process serving it exits).
   than each reimplementing connect/write-one-line/read-one-line/close.
 - `vibestackr mcp` (`lib/mcp-server.js`) is a thin client: it connects to the
   socket and translates MCP tool calls into socket requests, never
-  duplicating any engine logic itself. 13 tools: `start_daemon`,
+  duplicating any engine logic itself. 14 tools: `start_daemon`,
   `stop_daemon`, `get_config_schema`, `get_status`, `get_logs`,
-  `get_services`, `restart_service`, `reload_config`, `list_shortcuts`,
-  `run_shortcut`, `list_scripts`, `run_script`, `get_job_status`.
+  `get_services`, `restart_service`, `stop_service`, `reload_config`,
+  `list_shortcuts`, `run_shortcut`, `list_scripts`, `run_script`,
+  `get_job_status`.
   `list_scripts`/`run_script` wrap `list_jobs`/`run_job` above — an agent runs
   a discovered job then polls its output via the existing `get_logs` tool
   with the returned `tab` as `name`, and its completion via `get_job_status`

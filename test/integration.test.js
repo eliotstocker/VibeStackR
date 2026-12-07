@@ -88,7 +88,7 @@ test('Integration: Full Daemon Lifecycle & Client Attach Workflow', async () => 
       await attach.pollOnce()
       return attach.status.get('db') === 'ready' &&
              attach.status.get('api') === 'ready' &&
-             attach.status.get('frontend') === 'starting'
+             attach.status.get('frontend') === 'ready'
     })
 
     // 4. Trigger shortcut execution via control socket

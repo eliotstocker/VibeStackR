@@ -76,10 +76,10 @@ test('starts, serves status/logs/shortcuts over the socket, and stops cleanly', 
     assert.deepEqual(status1.result, {})
 
     engine.spawnService(config.services[0])
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
 
     const status2 = await request(handle.sockPath, 'status', {})
-    assert.equal(status2.result.web, 'starting')
+    assert.equal(status2.result.web, 'ready')
 
     const shortcuts = await request(handle.sockPath, 'shortcuts', {})
     assert.deepEqual(shortcuts.result.shortcuts, [{ key: 'g', label: 'greet', inputs: [] }])
@@ -108,14 +108,14 @@ test('services reports config-derived info per service, including watcher and cu
   try {
     handle = await startControlSocket({ engine, config, root })
     engine.spawnService(config.services[0])
-    await waitUntil(() => engine.status.get('web') === 'starting')
+    await waitUntil(() => engine.status.get('web') === 'ready')
 
     const res = await request(handle.sockPath, 'services', {})
     const web = res.result.services.find((s) => s.name === 'web')
     const excluded = res.result.services.find((s) => s.name === 'excluded-one')
     assert.equal(web.watcher, true)
     assert.equal(web.included, true)
-    assert.equal(web.status, 'starting')
+    assert.equal(web.status, 'ready')
     assert.equal(excluded.watcher, false)
     assert.equal(excluded.included, false)
     assert.equal(excluded.status, null)
@@ -134,7 +134,7 @@ test('restart over the socket actually restarts the process', async () => {
     const firstPid = engine.children.get('web').proc.pid
 
     const res = await request(handle.sockPath, 'restart', { name: 'web' })
-    assert.equal(res.result.status, 'starting')
+    assert.equal(res.result.status, 'ready')
     await waitUntil(() => engine.children.get('web').proc.pid !== firstPid)
     assert.notEqual(engine.children.get('web').proc.pid, firstPid)
     assert.throws(() => process.kill(firstPid, 0))
@@ -316,4 +316,44 @@ test('a stale socket file (no listener behind it) is cleaned up and rebound', as
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('stop over the socket kills a single service and sets status to stopped', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'sleep 10'] }] }
+  await withEngine(config, async (engine, handle) => {
+    engine.spawnService(config.services[0])
+    await waitUntil(() => engine.children.has('web'))
+    const pid = engine.children.get('web').proc.pid
+
+    const res = await request(handle.sockPath, 'stop', { name: 'web' })
+    assert.equal(res.result.status, 'stopped')
+    assert.equal(engine.children.has('web'), false)
+    assert.throws(() => process.kill(pid, 0))
+  })
+})
+
+test('logs with filter returns only matching lines before applying lines cap', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'echo "INFO ok"; echo "ERROR one"; echo "INFO fine"; echo "ERROR two"'], oneShot: true }] }
+  await withEngine(config, async (engine, handle) => {
+    await engine.spawnService(config.services[0]).ready
+    const res = await request(handle.sockPath, 'logs', { name: 'web', filter: 'error', lines: 1 })
+    assert.deepEqual(res.result.lines, ['ERROR two'])
+  })
+})
+
+test('poll returns status, included, configVersion, tails, and jobStatuses in one request', async () => {
+  const config = { services: [{ name: 'web', command: 'sh', args: ['-c', 'echo hello-poll'], oneShot: true }] }
+  await withEngine(config, async (engine, handle) => {
+    await engine.spawnService(config.services[0]).ready
+    const res = await request(handle.sockPath, 'poll', {
+      cursors: { 'run-local': 0, web: 0 },
+      jobTabs: [],
+    })
+    assert.equal(res.result.status.web, 'ready')
+    assert.deepEqual(res.result.included, ['web'])
+    assert.equal(res.result.configVersion, 1)
+    assert.deepEqual(res.result.tails.web.lines, ['hello-poll'])
+    assert.equal(res.result.tails.web.total, 1)
+    assert.deepEqual(res.result.jobStatuses, {})
+  })
 })

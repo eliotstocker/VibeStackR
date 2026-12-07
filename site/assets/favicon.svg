@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="vibeGrad" gradientUnits="userSpaceOnUse" x1="88" y1="256" x2="424" y2="256">
+      <stop offset="0%" stop-color="#ff6ec7" />
+      <stop offset="50%" stop-color="#ff8a5b" />
+      <stop offset="100%" stop-color="#ffa500" />
+    </linearGradient>
+  </defs>
+
+  <g stroke="url(#vibeGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 256 96 L 424 180 L 256 264 L 88 180 Z" />
+    <path d="M 88 256 L 256 340 L 424 256" />
+    <path d="M 88 332 L 256 416 L 424 332" />
+  </g>
+</svg>

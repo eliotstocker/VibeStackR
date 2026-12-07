@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💻</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>assets/favicon.svg</text></svg>" />
   <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
   <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
   <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
@@ -44,7 +44,7 @@
 <main>
 <section class="hero">
 <h1>Configuration Guide</h1>
-<p>This page covers every option available in <code>.vibestackr.yaml</code> (or <code>.vibestackr.json</code>, <code>.vibestack.yml</code>, <code>.vibestackr</code> with no extension) in depth, with worked examples. For a quick overview, see the <a href="index.html#config">config section</a> on the main page.</p>
+<p>This page covers every option available in <code>.vibestackr.yaml</code> (or <code>.vibestackr.json</code>, <code>.vibestackr.yml</code>, <code>.vibestackr</code> with no extension) in depth, with worked examples. For a quick overview, see the <a href="index.html#config">config section</a> on the main page.</p>
 </section>
 
 <section id="full-example">
@@ -146,10 +146,17 @@ vibestackr --exclude web</code></pre>
 <h3><code>command</code> <em>(required)</em></h3>
 <p>Executable to spawn, e.g. <code>npm</code>, <code>sh</code>, <code>./gradlew</code>.</p>
 <h3><code>args[]</code></h3>
-<p>Arguments passed to the command. Either a JSON array (needed when an argument itself contains spaces or shell metacharacters):</p>
+<p>Array of arguments passed to the command (quote or separate values containing spaces/metacharacters cleanly):</p>
 <pre><code class="language-yaml">args: [&quot;-c&quot;, &quot;echo hello &amp;&amp; echo world&quot;]</code></pre>
-<p>or a space-separated string for simple cases:</p>
-<pre><code class="language-yaml">args: run dev</code></pre>
+<h3><code>install</code></h3>
+<p>Optional overrides for the automatic dependency-install step triggered by <code>type</code> (<code>node</code>, <code>rust</code>, <code>python</code>):</p>
+<ul>
+<li><code>omit</code> (<code>node</code> only) — dependency types to skip, e.g. <code>[&quot;dev&quot;]</code> (<code>--omit=dev</code> for npm, <code>--prod</code> for pnpm/yarn/bun).</li>
+<li><code>features</code> (<code>rust</code> only) — cargo features to pass as <code>--features &lt;value&gt;</code> to <code>cargo fetch</code>.</li>
+<li><code>extra</code> (<code>python</code> only) — optional dependency groups passed as <code>--extra &lt;value&gt;</code> (<code>uv</code>) or <code>--with &lt;value&gt;</code> (<code>poetry</code>).</li>
+</ul>
+<pre><code class="language-yaml">install:
+  omit: [&quot;dev&quot;]</code></pre>
 <h3><code>env</code></h3>
 <p>Object of key-value pairs merged into the service's environment, overriding both <code>process.env</code> and <code>envFile</code> on conflict.</p>
 <pre><code class="language-yaml">env:
@@ -162,7 +169,7 @@ vibestackr --exclude web</code></pre>
 <p>One-line description pinned atop the service's log tab — typically a URL or status string.</p>
 <pre><code class="language-yaml">note: http://localhost:4000</code></pre>
 <h3><code>jsonLog</code></h3>
-<p>Configures JSON-line formatting for services that emit structured logs (e.g. pino, winston, Spring Boot). Supports a <code>format</code> template with <code>${field}</code> and dot-path access, an optional <code>levelField</code> (colors the line: error=red, warn=yellow, debug=grey), and optional <code>colors</code> overrides. Raw lines are always preserved in the log buffer and on disk if <code>--persist-logs</code> is set — formatting only affects the TUI display.</p>
+<p>Configures JSON-line formatting for services that emit structured logs (e.g. pino, winston, Spring Boot, ECS). Supports a <code>format</code> template with <code>${field}</code> (matching both nested objects and literal dotted keys like <code>${log.level}</code>), an optional <code>levelField</code> (also supports nested paths and literal dotted keys; colors the line: error=red, warn=yellow, debug=grey), and optional <code>colors</code> overrides. Raw lines are always preserved in the log buffer and on disk if <code>--persist-logs</code> is set — formatting only affects the TUI display.</p>
 <pre><code class="language-yaml">jsonLog:
   format: &quot;${time} ${level} ${msg}&quot;
   levelField: level
@@ -251,10 +258,18 @@ vibestackr --exclude web</code></pre>
 <h3><code>label</code> <em>(required)</em></h3>
 <p>Appears in the bottom status bar and <code>--help</code>.</p>
 <h3><code>restart</code></h3>
-<p>A service name. Restarts (or starts, if not running) that service when pressed. Mutually exclusive with <code>command</code>.</p>
+<p>A service name (or array of service names to restart in parallel). Restarts (or starts, if not running) the named service(s) when pressed. Mutually exclusive with <code>command</code>, <code>service</code>+<code>job</code>, and <code>jobs</code>.</p>
 <pre><code class="language-yaml">- key: r
   label: Restart api
   restart: api</code></pre>
+<h3><code>service</code> + <code>job</code></h3>
+<p>Runs a single auto-discovered job (<code>npm:test</code>, <code>make:lint</code>, etc.) in that service's <code>cwd</code> inside the TUI split pane. Mutually exclusive with <code>restart</code>, <code>command</code>, and <code>jobs</code>.</p>
+<pre><code class="language-yaml">- key: t
+  label: Run api tests
+  service: api
+  job: npm:test</code></pre>
+<h3><code>jobs[]</code></h3>
+<p>Array of <code>{ service, job }</code> entries to start multiple discovered jobs in parallel on a single key press. Mutually exclusive with <code>restart</code>, <code>command</code>, and <code>service</code>+<code>job</code>.</p>
 <h3><code>command</code></h3>
 <p>Shell command to run (supports <code>${name}</code> substitution from <code>inputs[]</code>). Mutually exclusive with <code>restart</code>. Can be paired with <code>cwd</code> for a working directory.</p>
 <h3><code>inputs[]</code></h3>
@@ -277,7 +292,7 @@ vibestackr --exclude web</code></pre>
 <section id="config-format-options">
 <h2>Config format options</h2>
 <ul>
-<li><code>.vibestackr.yaml</code> or <code>.vibestack.yml</code> — parsed as YAML</li>
+<li><code>.vibestackr.yaml</code> or <code>.vibestackr.yml</code> — parsed as YAML</li>
 <li><code>.vibestackr.json</code> or <code>.vibestackr</code> (no extension) — parsed as JSON</li>
 <li><code>--config path</code> — load any known format by explicit path</li>
 </ul>

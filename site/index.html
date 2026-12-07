@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.17.0/dist/bundle/asciinema-player.css" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💻</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>assets/favicon.svg</text></svg>" />
   <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
   <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
   <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
@@ -84,7 +84,7 @@
 <div class="features">
 <div class="feature">
 <h3>Dependency-ordered startup</h3>
-<p>Declare <code>dependsOn</code> between services, and on installed tools.</p>
+<p>Declare <code>dependsOn</code> between services, and on installed tools. Auto-installs dependencies on first run or lockfile change (<code>npm</code>, <code>pnpm</code>, <code>yarn</code>, <code>bun</code>, <code>go</code>, <code>rust</code>, <code>python</code>).</p>
 </div>
 <div class="feature">
 <h3>Real liveness checks</h3>
@@ -100,11 +100,11 @@
 </div>
 <div class="feature">
 <h3>Background & reattach</h3>
-<p>Detach the UI and the stack keeps running as a daemon; run <code>npx vibestackr</code> again from anywhere in the project to reattach.</p>
+<p>Detach the UI and the stack keeps running as a daemon; run <code>npx vibestackr</code> again from anywhere in the project to reattach, or inspect and manage it straight from your shell with <code>status</code>, <code>logs [-f]</code>, <code>restart</code>, <code>stop [service]</code>, and <code>reload</code>.</p>
 </div>
 <div class="feature">
 <h3>Per-service logs</h3>
-<p>Every service gets its own scrollback tab, with an optional <code>--persist-logs</code> if you want them on disk too. Progress bars and spinners redraw in place instead of repeating a line per frame, and a line still being written shows up live.</p>
+<p>Every service gets its own scrollback tab, with <code>/</code> filtering, <code>Shift+C</code> view clearing, <code>Shift+K</code> single-service stopping, and an optional <code>--persist-logs</code> if you want them on disk too. Progress bars and spinners redraw in place instead of repeating a line per frame, and a line still being written shows up live.</p>
 </div>
 </div>
 </section>
@@ -113,7 +113,7 @@
 <h2>Built for you <em>and</em> your AI coding agent</h2>
 <p>Not a human-facing Terminal UI with an API bolted on after the fact — the agent-facing surface is a first-class citizen.</p>
 <ul>
-<li><code>vibestackr init</code> hands an agent the job of writing your config in the first place.</li>
+<li><code>vibestackr init</code> hands an agent the job of writing your config in the first place (or <code>vibestackr mcp --init</code> to just wire up project MCP configs).</li>
 <li><code>vibestackr mcp</code> lets an agent read status/logs, restart a service, or trigger a shortcut mid-session, without leaving its own context.</li>
 <li><code>vibestackr config &quot;add a postgres docker instance and make the java service depend on it&quot;</code> updates your config file using your installed agent CLI.</li>
 </ul>

@@ -246,3 +246,67 @@ test('rejects an options-backed input whose default is not one of its options', 
     })
   })
 })
+
+test('rejects duplicate service names', () => {
+  withTmpDir((dir) => {
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify({
+      services: [{ name: 'api', command: 'true' }, { name: 'api', command: 'true' }],
+    }))
+    assert.throws(() => loadConfig(dir), /duplicate service name 'api'/)
+  })
+})
+
+test('rejects circular dependsOn dependencies', () => {
+  withTmpDir((dir) => {
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify({
+      services: [
+        { name: 'a', command: 'true', dependsOn: ['b'] },
+        { name: 'b', command: 'true', dependsOn: ['a'] },
+      ],
+    }))
+    assert.throws(() => loadConfig(dir), /circular dependsOn.*a -> b -> a/)
+  })
+})
+
+test('rejects duplicate shortcut keys and built-in TUI key collisions', () => {
+  withTmpDir((dir) => {
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify({
+      services: [],
+      shortcuts: [
+        { key: 'q', label: 'bad builtin', command: 'true' },
+        { key: '/', label: 'bad filter builtin', command: 'true' },
+        { key: 'C', label: 'bad clear builtin', command: 'true' },
+        { key: 'c', label: 'lowercase c is allowed', command: 'true' },
+        { key: 'x', label: 'first', command: 'true' },
+        { key: 'x', label: 'dup', command: 'true' },
+      ],
+    }))
+    assert.throws(() => loadConfig(dir), (err) => {
+      assert.match(err.message, /'q' conflicts with a built-in TUI key/)
+      assert.match(err.message, /'\/' conflicts with a built-in TUI key/)
+      assert.match(err.message, /'C' conflicts with a built-in TUI key/)
+      assert.doesNotMatch(err.message, /'c' conflicts/)
+      assert.match(err.message, /duplicate shortcut key 'x'/)
+      return true
+    })
+  })
+})
+
+test('rejects shortcuts with missing, partial, or conflicting action fields', () => {
+  withTmpDir((dir) => {
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify({
+      services: [{ name: 'api', command: 'true' }],
+      shortcuts: [
+        { key: 'a', label: 'no action' },
+        { key: 'c', label: 'partial job', service: 'api' },
+        { key: 'd', label: 'both', restart: 'api', command: 'echo hi' },
+      ],
+    }))
+    assert.throws(() => loadConfig(dir), (err) => {
+      assert.match(err.message, /must specify one action/)
+      assert.match(err.message, /'service' and 'job' must be specified together/)
+      assert.match(err.message, /mutually exclusive/)
+      return true
+    })
+  })
+})
