@@ -1,3 +1,10 @@
+## [1.7.1](https://github.com/eliotstocker/VibeStackR/compare/v1.7.0...v1.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* clear dangling modal focus and update website asciinema demo ([4ec0ffb](https://github.com/eliotstocker/VibeStackR/commit/4ec0ffbdb6b6de8143830c535ba605d9a45acf10))
+
 # [1.7.0](https://github.com/eliotstocker/VibeStackR/compare/v1.6.0...v1.7.0) (2026-12-07)
 
 
