@@ -1,3 +1,11 @@
+## [1.7.3](https://github.com/eliotstocker/VibeStackR/compare/v1.7.2...v1.7.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* bump release version ([4fb341d](https://github.com/eliotstocker/VibeStackR/commit/4fb341d90adc4f80b0d9fff3b4d3d6ef6f53afe6))
+* bump release version ([2343268](https://github.com/eliotstocker/VibeStackR/commit/234326858a7e4024afa9daeec0c90a36929880a1))
+
 ## [1.7.2](https://github.com/eliotstocker/VibeStackR/compare/v1.7.1...v1.7.2) (2026-12-07)
 
 
