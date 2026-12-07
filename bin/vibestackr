@@ -22,7 +22,7 @@
 // `npx vibestackr` again all the same underlying mechanism: the daemon
 // outlives any particular client, and a client is cheap to start or drop.
 //
-// Usage: npx vibestackr [--config <path>] [--background] [--exclude <name>[,<name>...]] [--only <name>[,<name>...]] [--persist-logs] [--service-log]
+// Usage: npx vibestackr [--config <path>] [--background] [--exclude <name>[,<name>...]] [--only <name>[,<name>...]] [--persist-logs] [--service-log] [--no-effects]
 'use strict'
 
 const fs = require('fs')
@@ -344,6 +344,10 @@ function main(argv) {
       name: 'service-log', type: Boolean,
       description: "Sets LOGGING_FILE_NAME=service.log in every service's env, for apps whose own internal logger can write to a file. Unrelated to --persist-logs. Only takes effect when starting a new daemon.",
     },
+    {
+      name: 'no-effects', type: Boolean,
+      description: 'Disable seasonal visual effects (e.g. falling snow in the VIBESTACKR tab).',
+    },
     // Hidden: only ever passed by startDaemon() above, when this file
     // re-invokes itself. Deliberately left out of OPTIONS_FOR_HELP below.
     { name: 'daemon', type: Boolean },
@@ -541,6 +545,7 @@ function main(argv) {
         onReloadConfig: () => attach.reloadConfig(),
         version: VIBESTACKR_VERSION,
         initialTab,
+        effects: !parsed['no-effects'],
       })
       attach.setUI(ui) // must happen before the first pollOnce() below — otherwise that call's tail (since=0, i.e. the daemon's whole backlog) lands on attach-client's no-op UI stub and is consumed/discarded before ui.write() ever exists to render it
       await attach.pollOnce() // prime status/logs too, so the very first render isn't empty
@@ -587,7 +592,7 @@ function main(argv) {
   }
 
   async function startNewDaemonOrExit() {
-    const daemonArgv = argv.filter((a) => a !== '--background' && a !== '-b')
+    const daemonArgv = argv.filter((a) => a !== '--background' && a !== '-b' && a !== '--no-effects')
     const result = await startDaemon(ROOT, daemonArgv)
     if (!result.ok) {
       if (result.output) console.error(result.output)

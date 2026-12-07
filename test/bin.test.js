@@ -113,6 +113,7 @@ test('--help prints usage and exits 0', async () => {
     assert.equal(code, 0)
     assert.match(stdout, /vibestackr/)
     assert.match(stdout, /--persist-logs/)
+    assert.match(stdout, /--no-effects/)
   })
 })
 
@@ -420,5 +421,28 @@ test('vibestackr mcp --init from a subdirectory targets the project root', async
     assert.equal(code, 0)
     assert.equal(fs.existsSync(path.join(dir, '.mcp.json')), true)
     assert.equal(fs.existsSync(path.join(sub, '.mcp.json')), false)
+  })
+})
+
+test('--no-effects attaches cleanly without triggering the daemon-only flags warning', async () => {
+  await withTmpDir(async (dir) => {
+    const config = { services: [{ name: 'web', type: 'shell', cwd: '.', command: 'sh', args: ['-c', 'echo $$ > web.pid; sleep 30'] }] }
+    fs.writeFileSync(path.join(dir, '.vibestackr.json'), JSON.stringify(config))
+    const webPid = path.join(dir, 'web.pid')
+
+    await runInteractive(['--background'], dir, () => fs.existsSync(webPid))
+    const firstPid = fs.readFileSync(webPid, 'utf8').trim()
+
+    let stderr = ''
+    const child = spawn('node', [BIN, '--no-effects'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stderr.on('data', (d) => { stderr += d })
+    const exited = new Promise((resolve) => child.on('exit', resolve))
+    await new Promise((r) => setTimeout(r, 300))
+    child.kill('SIGTERM')
+    await exited
+
+    assert.equal(stderr.includes('only take effect when starting a new daemon'), false)
+    assert.equal(fs.readFileSync(webPid, 'utf8').trim(), firstPid)
+    await stopDaemon(dir)
   })
 })
