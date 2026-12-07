@@ -1,3 +1,10 @@
+## [1.7.2](https://github.com/eliotstocker/VibeStackR/compare/v1.7.1...v1.7.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* make active tab selection distinct and update demo cast ([f92a8da](https://github.com/eliotstocker/VibeStackR/commit/f92a8daa77de0c2d245c4652130041f6fe26d439))
+
 ## [1.7.1](https://github.com/eliotstocker/VibeStackR/compare/v1.7.0...v1.7.1) (2026-12-07)
 
 
