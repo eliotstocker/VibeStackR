@@ -1,3 +1,10 @@
+## [1.7.4](https://github.com/eliotstocker/VibeStackR/compare/v1.7.3...v1.7.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* add toggle for effects ([86f6b19](https://github.com/eliotstocker/VibeStackR/commit/86f6b1929d2d8d9e654bdf2e7cc239d86afc2f24))
+
 ## [1.7.3](https://github.com/eliotstocker/VibeStackR/compare/v1.7.2...v1.7.3) (2026-12-07)
 
 
